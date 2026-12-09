@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<title>HaulBook</title>
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="HaulBook">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="stage">
+  <aside class="about" aria-label="About this prototype">
+    <div class="about-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M7 19.5h18M9.5 19.5l2.4-5.2c.4-.8 1.2-1.3 2.1-1.3h4.6c.8 0 1.6.4 2 1.1l3.4 5.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="11.5" cy="21" r="2" fill="#fff"/><circle cx="21" cy="21" r="2" fill="#fff"/></svg></div>
+    <h1>HaulBook</h1>
+    <p>Your personal tracker. 46,000 versions, 1968 to now.</p>
+    <ul>
+      <li><b>Boulevard</b> tab: tap + on every one you own. <b>Store List</b> shows what you're missing.</li>
+      <li><b>Add</b>: type the toy # off the card (like HRT64), or add any car yourself with your own photo.</li>
+      <li>Search anything: <em>blvd 2021</em>, <em>rlc</em>, <em>sth</em>, <em>skyline</em>. Saved to your account. Back it up from the gear icon.</li>
+    </ul>
+    <p class="fine">Open this link on your phone and add it to your home screen. Catalog and photos: Hot Wheels Wiki (CC BY-SA), linked to each car. Casting info: Orange Track Diecast. Personal, non-commercial, not affiliated with Mattel.</p>
+  </aside>
+  <div class="phone">
+    <div class="app" id="app">
+      <div class="statusbar" aria-hidden="true"><span class="sb-time">9:41</span><span class="sb-island"></span><span class="sb-icons"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12"><path d="M8 2.2c2.4 0 4.6.9 6.2 2.5l1.2-1.2A10.4 10.4 0 0 0 8 .5 10.4 10.4 0 0 0 .6 3.5l1.2 1.2A8.7 8.7 0 0 1 8 2.2Zm0 3.4c1.5 0 2.8.6 3.8 1.5L13 5.9A7 7 0 0 0 8 3.9a7 7 0 0 0-5 2l1.2 1.2A5.3 5.3 0 0 1 8 5.6Zm0 3.4c.6 0 1.1.2 1.5.6L8 11.1 6.5 9.6c.4-.4.9-.6 1.5-.6Z"/></svg><svg viewBox="0 0 27 12"><rect x=".5" y=".5" width="23" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="20" height="8" rx="2"/><path d="M25 4v4c.8-.3 1.3-1.1 1.3-2S25.8 4.3 25 4Z" opacity=".4"/></svg></span></div>
+      <div class="stack" id="stack"></div>
+      <nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+      <div class="overlay" id="overlay"></div>
+      <div class="hud" id="hud" role="status" aria-live="polite"></div>
+      <div class="boot" id="boot">
+        <div class="b-floor" aria-hidden="true"></div><div class="b-glow" aria-hidden="true"></div>
+        <div class="b-stage">
+          <div class="b-car" aria-hidden="true"><i class="b-streak" style="--y:30%;--d:0s"></i><i class="b-streak" style="--y:52%;--d:.25s"></i><i class="b-streak" style="--y:70%;--d:.12s"></i>
+            <svg viewBox="0 0 132 60"><path class="b-body" pathLength="1" d="M10 42h7m30 0h38m30 0h7c3 0 4-2 4-4v-4c0-3-2-5-5-5.5L102 26 86 12c-2-2-5-3-8-3H48c-3 0-6 1.5-8 4L29 26l-13 3c-4 1-6 3-6 6Z"/><path class="b-win" pathLength="1" d="M36 26l9-11c1-1.5 3-2 4.5-2H64v13Zm33 0V13h9c2 0 4 1 5 2l12 11Z"/><g class="b-wh" style="--x:32px"><circle cx="32" cy="42" r="10"/><path d="M32 34v16M24 42h16"/></g><g class="b-wh" style="--x:100px"><circle cx="100" cy="42" r="10"/><path d="M100 34v16M92 42h16"/></g></svg></div>
+          <div class="b-word" aria-label="HaulBook"><span style="--i:0">H</span><span style="--i:1">a</span><span style="--i:2">u</span><span style="--i:3">l</span><span style="--i:4">B</span><span style="--i:5">o</span><span style="--i:6">o</span><span style="--i:7">k</span></div>
+          <div class="b-meta"><span id="bootmsg">Loading catalog</span><b id="bootpct">0%</b></div>
+          <div class="boot-bar"><i id="bootbar"></i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>function fit(){document.documentElement.style.setProperty("--s",Math.min(1,(innerHeight-32)/874).toFixed(3))}fit();addEventListener("resize",fit)</script>
+<script>window.HB_WEB = true</script>
+<script src="app.js"></script>
+</body>
+</html>
