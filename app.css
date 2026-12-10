@@ -969,3 +969,8 @@ body { background: #030304; }
 .theme { padding: 12px 10px; border-radius: 16px; background: var(--card2); text-align: center; font-size: 13px; font-weight: 600; box-shadow: 0 0 0 1px rgba(255,255,255,.06) inset; }
 .theme i { display: block; height: 34px; border-radius: 10px; margin-bottom: 8px; }
 .theme.on { box-shadow: 0 0 0 2px var(--h1) inset, 0 0 18px rgba(var(--hr), .4); }
+
+/* spec sheet */
+.group.spec .row { align-items: center; }
+.group.spec .rv { white-space: normal; text-align: right; max-width: 64%; line-height: 1.32; overflow: visible; text-overflow: clip; }
+.group.spec + .credit { margin-top: 0; padding-top: 8px; }

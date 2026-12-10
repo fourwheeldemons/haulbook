@@ -764,6 +764,8 @@ function carPage(c) {
         <div id="ownbox">${ownBox(c)}</div>
         <div class="ghead">Details</div>
         <div class="group">${rows.map(([k, v]) => `<div class="row"><div class="rt"><b>${esc(k)}</b></div><span class="rv">${esc(v)}</span></div>`).join('')}</div>
+        ${c.custom ? '' : `<div id="specbox">${specSheet(c)}</div>`}
+        ${c.custom ? '' : valueBox(c)}
         <div class="ghead">Photos</div>
         <div class="group">
           <label class="row" style="cursor:pointer"><div class="rt"><b style="color:var(--accent)">${mine ? 'Change Your Photo' : 'Add Your Photo'}</b><small>Snap your own car. It shows everywhere in the app.</small></div><input type="file" class="picin" accept="image/*" style="display:none"></label>
@@ -778,6 +780,7 @@ function carPage(c) {
     },
     after: p => {
       bindOwn(p, c);
+      if (!c.custom && !SPECS) loadSpecs().then(() => { const b = $('#specbox', p.el); if (b) b.innerHTML = specSheet(c); });
       const pi = $('.picin', p.el); if (pi) pi.onchange = async e => { const f = e.target.files[0]; if (f) { await setPhoto(c.id, f); p.refresh(); } };
       const rm = $('#rmpic', p.el); if (rm) rm.onclick = () => { if (S.pics[c.id] === 'c' && window.HBC) HBC.delPic(c.id); delete S.pics[c.id]; save(); refreshAll(); hud('Photo removed'); };
       const ed = $('#editc', p.el); if (ed) ed.onclick = () => openCustom(c.id);
@@ -789,6 +792,32 @@ function carPage(c) {
       };
     }
   };
+}
+/* ---------- spec sheet (from each casting's wiki page) + check value links ---------- */
+let SPECS = null, specP = null;
+function loadSpecs() { return specP || (specP = fetchJSON('specs.json').then(j => { SPECS = j; }).catch(() => { SPECS = {}; specP = null; })); }
+const WHEELS = { '5SP': '5-Spoke', '3SP': '3-Spoke', '6SP': '6-Spoke', '7SP': '7-Spoke', '10SP': '10-Spoke', RL: 'Redline', BW: 'Blackwall', RR: 'Real Riders', UH: 'Ultra Hots', LW: 'Lace', WW: 'Whitewall' };
+function wheelName(w) { const k = w.replace(/^(Gold|Black|White|Red|Chrome|Blue|Silver|Yellow|Green|Orange) /, ''); return WHEELS[k] ? `${w} · ${WHEELS[k]}` : w; }
+function specSheet(c) {
+  if (!SPECS) return `<div class="ghead">Spec Sheet</div><div class="group"><div class="row"><div class="rt"><small>Loading specs…</small></div></div></div>`;
+  const x = SPECS[c.id];
+  if (!x) return `<div class="ghead">Spec Sheet</div><div class="group"><div class="row"><div class="rt"><b>No specs listed yet</b><small>The wiki doesn’t list details for this version. Tap “See Diecast Photos on the Wiki” below.</small></div></div></div>`;
+  const rows = [['Tampo', x.tampo], ['Base', x.base], ['Windows', x.win], ['Interior', x.int], ['Wheels', x.wheel && wheelName(x.wheel)], ['Made in', x.country], ['Notes', x.notes]].filter(r => r[1]);
+  return `<div class="ghead">Spec Sheet</div><div class="group spec">${rows.map(([k, v]) => `<div class="row"><div class="rt"><b>${k}</b></div><span class="rv">${esc(v)}</span></div>`).join('')}
+    ${x.var ? `<div class="row"><div class="rt"><small>This release has known variations (wheels, base, tampo). Check the wiki for the full list.</small></div></div>` : ''}</div><div class="credit">Specs: Hot Wheels Wiki</div>`;
+}
+function valueQuery(c) { return ['Hot Wheels', c.base || c.name, c.year, c.line === 'Mainline' || c.line === 'Other' ? '' : c.line, c.line === 'Mainline' && c.color ? c.color.split(/[&/,]| w\/| with /)[0].trim() : ''].filter(Boolean).join(' '); }
+function valueBox(c) {
+  const q = encodeURIComponent(valueQuery(c)), q2 = encodeURIComponent((c.base || c.name) + ' ' + c.year);
+  const links = [
+    ['eBay Sold Listings', 'What it actually sold for lately', `https://www.ebay.com/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1&_sop=13`],
+    ['hobbyDB', 'Estimated value from verified sales', `https://www.hobbydb.com/marketplaces/hobbydb/catalog_items?filters%5Bq%5D%5B0%5D=${q2}`],
+    ['HW Price Guide', 'Free collector price guide', `https://hwpriceguide.com/?s=${encodeURIComponent(c.base || c.name)}`]
+  ];
+  return `<div class="ghead">Value</div><div class="group">
+    ${c.year === 1968 ? `<a class="row" href="https://www.npr.org/2022/12/16/1143282569/why-hot-wheels-are-one-of-the-most-inflation-proof-toys-in-american-history" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><div class="rt"><b>Price new</b><small>1968 launch price, per NPR</small></div><span class="rv">69¢ to 89¢</span></a>` : ''}
+    ${links.map(([n, d, u]) => `<a class="row" href="${esc(u)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><div class="rt"><b style="color:var(--accent)">Check Value: ${n}</b><small>${d}</small></div>${I.chev}</a>`).join('')}
+  </div>`;
 }
 function ownBox(c) {
   const o = own(c);
