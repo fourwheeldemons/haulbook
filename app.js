@@ -573,7 +573,7 @@ ROOT.collection = () => ({
         <div class="actions" style="grid-template-columns:1fr;padding-top:10px"><button class="btn tinted" data-tab="scan">Quick Add by Name or Color</button></div>
         <div class="actions" style="grid-template-columns:1fr;padding-top:10px"><button class="btn gray" data-own="1">Add Any Car Yourself</button></div>
         <div class="foot" style="padding-top:16px">Loose car? Search its name, then pick the version by year and color. Carded? The toy # on the back works too.</div>
-        <div class="note">${I.info}<div id="syncline">${esc(syncText())}</div></div>`;
+        ${cloudNudge()}<div class="note">${I.info}<div id="syncline">${esc(syncText())}</div></div>`;
     }
     const castings = new Set(ownedIds.map(id => BYID[id].base)).size;
     const dupes = ownedIds.filter(id => S.owned[id].q > 1).length;
