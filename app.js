@@ -227,11 +227,12 @@ function seriesCloseToDone(c) { const s = SERIESMAP[c.skey]; const h = s.cars.fi
 
 /* ---------- art ---------- */
 function swatch(c) { return SWATCH[hash(c.series + c.line) % SWATCH.length]; }
+const CARSIL = `<svg class="gcar" viewBox="0 0 200 84" aria-hidden="true"><defs><linearGradient id="gcf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".55"/><stop offset="1" stop-color="currentColor" stop-opacity=".08"/></linearGradient></defs><ellipse cx="100" cy="72" rx="86" ry="5" fill="currentColor" opacity=".22"/><path d="M8 58c3-9 16-13 34-15l26-15c6-4 14-6 24-6h34c10 0 18 3 26 9l16 12c13 2 21 6 23 13v4H8z" fill="url(#gcf)" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M74 42l13-12c3-3 6-4 10-4h25c6 0 12 3 16 7l7 9z" fill="currentColor" opacity=".18" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="50" cy="61" r="11.5" fill="#0b0c10" stroke="currentColor" stroke-width="2.4"/><circle cx="50" cy="61" r="4" fill="currentColor"/><circle cx="153" cy="61" r="11.5" fill="#0b0c10" stroke="currentColor" stroke-width="2.4"/><circle cx="153" cy="61" r="4" fill="currentColor"/></svg>`;
 function genArt(c, opts = {}) {
   const [a, b] = swatch(c);
   const L = LINE[c.line];
   const n = (c.line === 'Mainline' && /^\d+$/.test(c.col) ? String(c.col).replace(/^0+/, '') : (c.sn || '').replace(/\/.*/, '').replace('#', '')).slice(0, 4);
-  return `<div class="gen" style="background:linear-gradient(150deg,${a},${b})"><span class="gl">${esc(L.short)}<em>${c.year}</em></span>${n ? `<span class="gs"><small>No.</small>${esc(n)}</span>` : `<span class="gi">${I.car}</span>`}</div>`;
+  return `<div class="gen g2" style="--ga:${a};--gb:${b}"><span class="gl">${esc(L.short)}<em>${c.year}</em></span>${CARSIL}${n ? `<span class="gn">No. ${esc(n)}</span>` : ''}</div>`;
 }
 const WEB = !!window.HB_WEB;
 function dcUrl(c, w) {
@@ -536,7 +537,7 @@ function lineStats(lineId, year) {
 }
 function ring(p, label) {
   const R = 33, C = 2 * Math.PI * R;
-  return `<div class="ring"><svg viewBox="0 0 76 76"><circle class="tr" cx="38" cy="38" r="${R}"/><circle class="pr" cx="38" cy="38" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-off="${C * (1 - p)}"/></svg><span>${label}</span></div>`;
+  return `<div class="ring"><svg viewBox="0 0 76 76"><defs><linearGradient id="hotring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF7A2F"/><stop offset=".55" stop-color="#FF3D2E"/><stop offset="1" stop-color="#D61F69"/></linearGradient></defs><circle class="tr" cx="38" cy="38" r="${R}"/><circle class="pr" cx="38" cy="38" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-off="${C * (1 - p)}"/></svg><span>${label}</span></div>`;
 }
 function animateRings(root) { requestAnimationFrame(() => requestAnimationFrame(() => $$('.ring .pr', root).forEach(c => c.style.strokeDashoffset = c.dataset.off))); }
 function linePhoto(lineId) {
@@ -568,7 +569,8 @@ ROOT.collection = () => ({
     const total = ownedIds.reduce((a, id) => a + S.owned[id].q, 0);
     const bl = lineStats('Boulevard');
     if (!ownedIds.length) {
-      return `<div class="summary fadein"><div><div class="big">0<small>cars yet</small></div><div class="muted" style="font-size:15px;margin-top:8px;line-height:1.4">Pick a line and year, tap the ones you own, and HaulBook builds your missing list. No toy # needed.</div></div>${ring(0, '0%')}</div>
+      return `<div class="emptyhero fadein"><div class="eh-beam"></div><div class="eh-car">${CARSIL}</div><div class="eh-disc"></div><div class="eh-txt"><b>Your garage is empty</b><span>Every car you own, all in one place</span></div></div>
+        <div class="summary fadein"><div><div class="big">0<small>cars yet</small></div><div class="muted" style="font-size:15px;margin-top:8px;line-height:1.4">Pick a line and year, tap the ones you own, and HaulBook builds your missing list. No toy # needed.</div></div>${ring(0, '0%')}</div>
         <div class="actions" style="grid-template-columns:1fr"><button class="btn primary" data-tab="checklist">Check Off by Line and Year</button></div>
         <div class="actions" style="grid-template-columns:1fr;padding-top:10px"><button class="btn tinted" data-tab="scan">Quick Add by Name or Color</button></div>
         <div class="actions" style="grid-template-columns:1fr;padding-top:10px"><button class="btn gray" data-own="1">Add Any Car Yourself</button></div>
@@ -945,7 +947,9 @@ function closeSheet() {
 function openMe() {
   const credits = Object.entries(PHOTOS.cast).filter(([k, p]) => p.kind !== 'real');
   const n = Object.keys(S.owned).length;
+  const who = WEB && window.HBC && HBC.member ? HBC.member.name : '';
   const sh = openSheet('Your Data', `
+    <div class="acard"><span class="av">${who ? esc(who[0].toUpperCase()) : I.car}</span><div><b>${who ? esc(who) : 'Your Garage'}</b><small>${Object.values(S.owned).reduce((a, o) => a + o.q, 0).toLocaleString()} cars · ${Object.keys(S.want).length} on the hunt</small></div></div>
     <div class="note" style="margin-top:4px">${I.info}<div id="syncline">${esc(syncText())}</div></div>
     ${WEB ? `<div class="group" style="margin-top:14px">${window.HBC && HBC.member
       ? `<div class="row"><div class="rt"><b>Signed in as ${esc(HBC.member.name)}</b><small>${esc(HBC.user.email || '')}</small></div></div><button class="row" id="signout"><div class="rt"><b style="color:#FF3B30">Sign Out</b><small>Your collection stays safe in the cloud</small></div></button>`
@@ -1004,7 +1008,7 @@ function openMe() {
     if (!armed) { armed = true; $('#wipe b', sh).textContent = 'Tap Again to Erase Everything'; setTimeout(() => { armed = false; const b = $('#wipe b', sh); if (b) b.textContent = 'Erase Collection'; }, 4000); return; }
     S.owned = {}; S.want = {}; S.pics = {}; S.custom = {}; save(); rebuildCatalog(); closeSheet(); refreshAll(); hud('Collection erased');
   };
-  $('#credits', sh).onclick = () => {
+  const crb = $('#credits', sh); if (crb) crb.onclick = () => {
     $('.sb', sh).innerHTML = `<div class="group">${credits.sort((a, b) => a[0].localeCompare(b[0])).map(([k, p]) => `<a class="row" href="${esc(p.url)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><div class="rt"><b>${esc(k)}</b><small>${esc(p.by || 'Unknown')} · ${esc(p.lic)}${p.kind === 'real' ? ' · real car' : ''}</small></div>${I.chev}</a>`).join('')}</div>`;
   };
 }
