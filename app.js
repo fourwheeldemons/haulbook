@@ -806,7 +806,7 @@ function specSheet(c) {
   return `<div class="ghead">Spec Sheet</div><div class="group spec">${rows.map(([k, v]) => `<div class="row"><div class="rt"><b>${k}</b></div><span class="rv">${esc(v)}</span></div>`).join('')}
     ${x.var ? `<div class="row"><div class="rt"><small>This release has known variations (wheels, base, tampo). Check the wiki for the full list.</small></div></div>` : ''}</div><div class="credit">Specs: Hot Wheels Wiki</div>`;
 }
-function valueQuery(c) { return ['Hot Wheels', c.base || c.name, c.year, c.line === 'Mainline' || c.line === 'Other' ? '' : c.line, c.line === 'Mainline' && c.color ? c.color.split(/[&/,]| w\/| with /)[0].trim() : ''].filter(Boolean).join(' '); }
+function valueQuery(c) { return ['Hot Wheels', c.base || c.name, c.line === 'Mainline' ? c.year : '', c.line === 'Mainline' || c.line === 'Other' ? '' : c.line, c.line === 'Mainline' && c.color ? c.color.split(/[&/,]| w\/| with /)[0].trim() : ''].filter(Boolean).join(' '); }
 function valueBox(c) {
   const q = encodeURIComponent(valueQuery(c)), q2 = encodeURIComponent((c.base || c.name) + ' ' + c.year);
   const links = [
