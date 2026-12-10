@@ -243,7 +243,7 @@ function art(c, opts = {}) {
   const mine = myPic(c, opts.uid);
   if (mine) return `<div class="art mine"><img src="${esc(mine)}" alt="" decoding="async" onload="this.classList.add('ld')" onerror="this.remove()"></div>`;
   const dc = dcUrl(c, opts.eager ? 640 : 240);
-  if (dc) return `<div class="art dc">${genArt(c)}<img src="${esc(dc)}" alt="" referrerpolicy="no-referrer" ${opts.eager ? '' : 'loading="lazy"'} decoding="async" onload="this.classList.add('ld')" onerror="this.remove()"></div>`;
+  if (dc) return `<div class="art dc${opts.eager ? ' live' : ''}">${genArt(c)}<img src="${esc(dc)}" alt="" referrerpolicy="no-referrer" ${opts.eager ? '' : 'loading="lazy"'} decoding="async" onload="this.classList.add('ld')" onerror="this.remove()"></div>`;
   const p = photoOf(c);
   if (p) return `<div class="art${p.kind === 'real' ? ' real' : ''}" style="background:${swatch(c)[1]}"><img data-ph="${p.ph.join(',')}" alt="" decoding="async" onload="this.classList.add('ld')">${opts.badge && p.kind === 'real' ? '<span class="badge-real">Real car</span>' : ''}</div>`;
   return `<div class="art">${genArt(c)}</div>`;
@@ -537,7 +537,7 @@ function lineStats(lineId, year) {
 }
 function ring(p, label) {
   const R = 33, C = 2 * Math.PI * R;
-  return `<div class="ring"><svg viewBox="0 0 76 76"><defs><linearGradient id="hotring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF7A2F"/><stop offset=".55" stop-color="#FF3D2E"/><stop offset="1" stop-color="#D61F69"/></linearGradient></defs><circle class="tr" cx="38" cy="38" r="${R}"/><circle class="pr" cx="38" cy="38" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-off="${C * (1 - p)}"/></svg><span>${label}</span></div>`;
+  return `<div class="ring"><svg viewBox="0 0 76 76"><defs><linearGradient id="hotring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--h1)"/><stop offset="1" style="stop-color:var(--h2)"/></linearGradient></defs><circle class="tr" cx="38" cy="38" r="${R}"/><circle class="pr" cx="38" cy="38" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-off="${C * (1 - p)}"/></svg><span>${label}</span></div>`;
 }
 function animateRings(root) { requestAnimationFrame(() => requestAnimationFrame(() => $$('.ring .pr', root).forEach(c => c.style.strokeDashoffset = c.dataset.off))); }
 function linePhoto(lineId) {
@@ -951,6 +951,8 @@ function openMe() {
   const sh = openSheet('Your Data', `
     <div class="acard"><span class="av">${who ? esc(who[0].toUpperCase()) : I.car}</span><div><b>${who ? esc(who) : 'Your Garage'}</b><small>${Object.values(S.owned).reduce((a, o) => a + o.q, 0).toLocaleString()} cars · ${Object.keys(S.want).length} on the hunt</small></div></div>
     <div class="note" style="margin-top:4px">${I.info}<div id="syncline">${esc(syncText())}</div></div>
+    <div class="ghead" style="padding-left:16px">Theme</div>
+    <div class="themes">${THEMES.map(([k, n, a, b]) => `<button class="theme${curTheme() === k ? ' on' : ''}" data-theme-pick="${k}"><i style="background:linear-gradient(135deg,${a},${b});box-shadow:0 0 14px ${a}88"></i>${n}</button>`).join('')}</div>
     ${WEB ? `<div class="group" style="margin-top:14px">${window.HBC && HBC.member
       ? `<div class="row"><div class="rt"><b>Signed in as ${esc(HBC.member.name)}</b><small>${esc(HBC.user.email || '')}</small></div></div><button class="row" id="signout"><div class="rt"><b style="color:#FF3B30">Sign Out</b><small>Your collection stays safe in the cloud</small></div></button>`
       : `<button class="row" id="acct2"><div class="rt"><b style="color:var(--accent)">Turn On Cloud Backup</b><small>Sign in once. Every change saves itself. New phone? Sign in, it’s all back.</small></div>${I.chev}</button>`}</div>` : ''}
@@ -999,6 +1001,7 @@ function openMe() {
       save(); refreshAll(); closeSheet(); hud(`Restored ${k} cars`);
     } catch (err) { hud('That file isn’t a HaulBook backup', 'acc'); }
   };
+  $$('[data-theme-pick]', sh).forEach(b => b.onclick = () => { setTheme(b.dataset.themePick); $$('[data-theme-pick]', sh).forEach(x => x.classList.toggle('on', x === b)); haptic(8); });
   const a2 = $('#acct2', sh); if (a2) a2.onclick = () => { closeSheet(); setTimeout(openAccount, 380); };
   const so = $('#signout', sh); if (so) so.onclick = async () => { await HBC.signOut(); closeSheet(); refreshAll(); hud('Signed out'); };
   const i2 = $('#inst2', sh); if (i2) i2.onclick = () => { closeSheet(); setTimeout(openInstall, 380); };
@@ -1227,7 +1230,7 @@ function closeScanner() {
   try {
     const [raw, ph, wk, od] = await Promise.all([fetchJSON('cars.json', p => pct(p * 80)), fetchJSON('photos.json').catch(() => ({ cast: {}, scene: null })), fetchJSON('wiki.json').catch(() => ({})), fetchJSON('otd.json').catch(() => ({}))]);
     pct(84); msg(`Indexing ${raw.rows.length.toLocaleString()} cars`); await sleep(30);
-    PHOTOS = ph; RAW = raw; WIKI = wk; OTD = od; S = load(); rebuildCatalog();
+    PHOTOS = ph; RAW = raw; WIKI = wk; OTD = od; S = load(); rebuildCatalog(); setTheme(S.theme || (function () { try { return localStorage.getItem('hb-theme'); } catch (e) { return ''; } })() || 'arc', true);
   } catch (e) {
     $('#boot').innerHTML = `<div class="empty"><b>Couldn't load the catalog</b>${esc(e.message)}</div>`; return;
   }
@@ -1240,6 +1243,7 @@ function closeScanner() {
   placeTind();
   connectAccount();
   if (WEB) { webSetup(); cloudSetup(); }
+  hudFx(); tiltSetup();
   window.HB = { search, CARS, SERIES, S: () => S, showTab, push, carPage, BYID };
 })();
 
@@ -1273,7 +1277,7 @@ function onCloud(what) {
     // first sign-in on this phone: combine what's here with what's in the cloud
     const r = C.fromDoc(what.first);
     for (const [id, o] of Object.entries(r.owned)) { const m = S.owned[id]; S.owned[id] = m ? { ...o, q: Math.max(o.q, m.q), t: Math.min(o.t, m.t) } : o; }
-    Object.assign(S.want, r.want); Object.assign(S.custom, r.custom);
+    Object.assign(S.want, r.want); Object.assign(S.custom, r.custom); if (r.theme && !S.theme) setTheme(r.theme, true);
     for (const id of Object.keys(r.pics)) if (!S.pics[id] || S.pics[id] === 'c') S.pics[id] = 'c';
     for (const id of Object.keys(S.want)) if (S.owned[id]) delete S.want[id];
     rebuildCatalog();
@@ -1285,7 +1289,7 @@ function onCloud(what) {
     // a change made on another phone of yours comes in here
     const mine = C.user && C.cols[C.user.uid];
     if (mine && mine.t && C.lastT && mine.t > C.lastT && mine.dev !== DEV) {
-      const r = C.fromDoc(mine); S.owned = r.owned; S.want = r.want; S.custom = r.custom;
+      const r = C.fromDoc(mine); S.owned = r.owned; S.want = r.want; S.custom = r.custom; if (r.theme) setTheme(r.theme, true);
       S.pics = Object.fromEntries(Object.keys(r.pics).map(id => [id, 'c']));
       try { localStorage.setItem(KEY4, JSON.stringify(S)); } catch (e) {}
       rebuildCatalog();
@@ -1463,4 +1467,47 @@ function tradesPage() {
       $$('[data-can]', p.el).forEach(b => b.onclick = async () => { try { await HBC.cancel(b.dataset.can); hud('Offer cancelled'); } catch (e) { hud('Try again', 'acc'); } });
     }
   };
+}
+
+/* ---------- themes + HUD effects ---------- */
+const THEMES = [['arc', 'Arc Reactor', '#3EE8FF', '#2F6BFF'], ['stark', 'Stark', '#FF3346', '#F2B13A'], ['synth', 'Synthwave', '#D650FF', '#FF4FA8'], ['toxic', 'Toxic', '#8CFF4F', '#10C98A'], ['garage', 'Garage', '#FF7A2F', '#D61F69'], ['ice', 'Ice', '#E8F1FF', '#8FA8C8']];
+function curTheme() { return (S && S.theme) || document.documentElement.dataset.theme || 'arc'; }
+function setTheme(t, fromCloud) {
+  if (!THEMES.some(x => x[0] === t)) t = 'arc';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('hb-theme', t); } catch (e) {}
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = '#04060A';
+  if (S && S.theme !== t) { S.theme = t; if (!fromCloud) save(); }
+}
+function hudFx() {
+  const cv = document.createElement('canvas'); cv.id = 'hudfx'; APP.appendChild(cv);
+  if (REDUCED) return;
+  const ctx = cv.getContext('2d'); let W, H, dpr, col = '62,232,255';
+  const fit = () => { dpr = Math.min(2, devicePixelRatio || 1); W = cv.offsetWidth; H = cv.offsetHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); col = getComputedStyle(document.documentElement).getPropertyValue('--hr').trim() || col; };
+  fit(); addEventListener('resize', fit); new MutationObserver(fit).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  const P = Array.from({ length: 34 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.4 + .4, v: Math.random() * .00025 + .00008, a: Math.random() * .5 + .15, w: Math.random() * 6.28 }));
+  let last = 0;
+  const tick = t => {
+    requestAnimationFrame(tick);
+    if (document.hidden || t - last < 33) return; last = t;     // ~30fps is plenty for drifting dust
+    ctx.clearRect(0, 0, W, H);
+    for (const p of P) {
+      p.y -= p.v * 33; p.w += .02; if (p.y < -.02) { p.y = 1.02; p.x = Math.random(); }
+      const x = (p.x + Math.sin(p.w) * .004) * W, y = p.y * H;
+      ctx.beginPath(); ctx.arc(x, y, p.r, 0, 6.283); ctx.fillStyle = `rgba(${col},${p.a * (.5 + .5 * Math.sin(p.w * 2))})`; ctx.fill();
+    }
+  };
+  requestAnimationFrame(tick);
+}
+function tiltSetup() {
+  if (REDUCED) return;
+  let el = null;
+  const off = () => { if (el) { el.classList.remove('tilting'); el.style.transform = ''; el = null; } };
+  document.addEventListener('pointerdown', e => { off(); el = e.target.closest('.showroom, .pcard .pa, .lcard, .gtile .pa'); if (el) el.classList.add('tilt'); }, { passive: true });
+  document.addEventListener('pointermove', e => {
+    if (!el) return; const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    el.classList.add('tilting'); el.style.transform = `perspective(700px) rotateY(${x * 10}deg) rotateX(${-y * 10}deg) scale(.98)`;
+  }, { passive: true });
+  ['pointerup', 'pointercancel', 'scroll'].forEach(ev => document.addEventListener(ev, off, { passive: true, capture: true }));
 }
