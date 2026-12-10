@@ -42,7 +42,7 @@ C.signOut = async () => { stop(); await signOut(auth); };
 let lastJSON = '', wT = null;
 C.saveCol = (S) => {
   if (!C.user || !C.member) return;
-  const body = { name: C.member.name, owned: {}, want: S.want, custom: S.custom, pics: {}, n: 0 };
+  const body = { name: C.member.name, owned: {}, want: S.want, custom: S.custom, pics: {}, n: 0, theme: S.theme || '' };
   body.x = {}; body.wantx = S.wantx || {};
   for (const [id, o] of Object.entries(S.owned)) {
     body.owned[id] = [o.q, o.cond === 'loose' ? 1 : 0, o.t, o.tr ? 1 : 0]; body.n += o.q;
@@ -63,7 +63,7 @@ C.fromDoc = d => {
   const owned = {};
   const xs = (d && d.x) || {};
   for (const [id, a] of Object.entries((d && d.owned) || {})) owned[id] = { q: a[0] || 1, cond: a[1] ? 'loose' : 'carded', t: a[2] || Date.now(), ...(a[3] ? { tr: 1 } : {}), ...(xs[id] || {}) };
-  return { owned, want: (d && d.want) || {}, custom: (d && d.custom) || {}, pics: (d && d.pics) || {}, wantx: (d && d.wantx) || {} };
+  return { owned, want: (d && d.want) || {}, custom: (d && d.custom) || {}, pics: (d && d.pics) || {}, wantx: (d && d.wantx) || {}, theme: (d && d.theme) || '' };
 };
 C.putPic = async (carId, dataUrl) => { await setDoc(doc(db, 'pics', C.user.uid + '_' + carId), { uid: C.user.uid, car: carId, d: dataUrl, t: Date.now() }); C.pics[C.user.uid + '_' + carId] = dataUrl; };
 C.delPic = async carId => { delete C.pics[C.user.uid + '_' + carId]; try { await deleteDoc(doc(db, 'pics', C.user.uid + '_' + carId)); } catch (e) {} };
