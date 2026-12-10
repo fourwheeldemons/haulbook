@@ -117,7 +117,10 @@ function prep(raw) {
 }
 
 function photoOf(c) { const p = PHOTOS.cast[c.base] || PHOTOS.cast[c.name] || null; return p && p.kind !== 'real' ? p : null; }
-function myPic(c) { const v = S && S.pics && S.pics[c.id]; if (!v) return ''; if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)) return v; if (/^[A-Za-z0-9_-]+$/.test(v)) return '/_blob/' + v; return ''; }
+function myPic(c, uid) {
+  if (uid) { const col = window.HBC && HBC.cols[uid]; return col && col.pics && col.pics[c.id] ? HBC.getPic(uid, c.id) : ''; }
+  const v = S && S.pics && S.pics[c.id]; if (!v) return '';
+  if (v === 'c') return window.HBC && HBC.user ? HBC.getPic(HBC.user.uid, c.id) : ''; if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)) return v; if (/^[A-Za-z0-9_-]+$/.test(v)) return '/_blob/' + v; return ''; }
 function wikiUrl(c) {
   const t = !c.custom && WIKI[c.base];
   if (t) return 'https://hotwheels.fandom.com/wiki/' + encodeURIComponent(t.replace(/ /g, '_')).replace(/%2F/g, '/');
@@ -162,6 +165,7 @@ const recOf = id => {
 };
 function save() {
   try { localStorage.setItem(KEY4, JSON.stringify(S)); } catch (e) {}
+  if (WEB && window.HBC && HBC.member) HBC.saveCol(S);
   if (!DB || !UID) return;
   const ids = new Set([...Object.keys(S.owned), ...Object.keys(S.want), ...Object.keys(S.pics), ...Object.keys(S.custom), ...Object.keys(synced)]);
   for (const id of ids) {
@@ -184,6 +188,7 @@ async function flush() {
 }
 function setSync(s) { syncState = s; const el = $('#syncline'); if (el) el.textContent = syncText(); }
 function syncText() {
+  if (WEB) return cloudText();
   return syncState === 'synced' ? 'Saved to your Claude account. Safe across devices and reloads.'
     : syncState === 'loading' ? 'Connecting to your account…'
     : syncState === 'error' ? 'Couldn’t reach your account. Saved on this device; will retry.'
@@ -234,7 +239,7 @@ function dcUrl(c, w) {
   return 'https://static.wikia.nocookie.net/hotwheels/images/' + c.img.slice(0, 5) + encodeURIComponent(c.img.slice(5)) + '/revision/latest/scale-to-width-down/' + w;
 }
 function art(c, opts = {}) {
-  const mine = myPic(c);
+  const mine = myPic(c, opts.uid);
   if (mine) return `<div class="art mine"><img src="${esc(mine)}" alt="" decoding="async" onload="this.classList.add('ld')" onerror="this.remove()"></div>`;
   const dc = dcUrl(c, opts.eager ? 640 : 240);
   if (dc) return `<div class="art dc">${genArt(c)}<img src="${esc(dc)}" alt="" referrerpolicy="no-referrer" ${opts.eager ? '' : 'loading="lazy"'} decoding="async" onload="this.classList.add('ld')" onerror="this.remove()"></div>`;
@@ -257,9 +262,9 @@ function carRow(c, opts = {}) {
     <button class="addbtn${o ? ' on' : ''}" data-add="${esc(c.id)}" aria-label="${o ? 'In collection' : 'Add to collection'}">${o ? I.check : I.plus}</button>
   </div>`;
 }
-function pcard(c, cls = '') {
-  const o = own(c);
-  return `<button class="pcard ${cls}" data-car="${esc(c.id)}"><div class="pa">${art(c)}${o && o.q > 1 ? `<span class="qtag">×${o.q}</span>` : ''}${o ? `<span class="owned-dot" aria-label="In collection">${I.check}</span>` : ''}</div><b>${esc(c.title)}${c.variant ? ` <span class="muted" style="font-weight:400">· ${esc(c.variant)}</span>` : ''}</b><small>${esc(c.line === 'Mainline' ? c.series : LINE[c.line].short)} · ${c.year}</small></button>`;
+function pcard(c, cls = '', uid = '') {
+  const o = uid ? friendOwned(uid)[c.id] : own(c);
+  return `<button class="pcard ${cls}" data-car="${esc(c.id)}"><div class="pa">${art(c, { uid })}${o && o.q > 1 ? `<span class="qtag">×${o.q}</span>` : ''}${uid ? (o && o.tr ? '<span class="trtag">Trade</span>' : '') : o ? `<span class="owned-dot" aria-label="In collection">${I.check}</span>` : ''}</div><b>${esc(c.title)}${c.variant ? ` <span class="muted" style="font-weight:400">· ${esc(c.variant)}</span>` : ''}</b><small>${esc(c.line === 'Mainline' ? c.series : LINE[c.line].short)} · ${c.year}</small></button>`;
 }
 function hl(text, q) {
   const toks = norm(q).split(' ').filter(t => t.length > 1);
@@ -557,7 +562,7 @@ function lineCard(L, year) {
 const ROOT = {};
 ROOT.collection = () => ({
   title: 'Collection',
-  largeRight: `<button class="avatar-btn" id="me" aria-label="Backup and settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>`,
+  largeRight: `<span class="hbtns">${WEB ? `<button class="avatar-btn friends-btn" id="friends" aria-label="Friends and trades"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.2c2.3.2 4 1.7 4.5 4.3"/></svg><span class="nbadge" id="tbadge"></span></button>` : ''}<button class="avatar-btn" id="me" aria-label="Backup and settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></span>`,
   render: () => {
     const ownedIds = Object.keys(S.owned).filter(id => BYID[id]);
     const total = ownedIds.reduce((a, id) => a + S.owned[id].q, 0);
@@ -591,12 +596,15 @@ ROOT.collection = () => ({
       <div class="group">${close.map(({ s, h }) => `<button class="row" data-series="${esc(s.key)}" style="--inset:76px"><div class="thumb" style="width:48px;height:48px;border-radius:10px;overflow:hidden;position:relative;flex:none">${art(s.cars.find(c => !own(c)) || s.cars[0])}</div><div class="rt"><b style="font-weight:600">${esc(s.name)}</b><small>${esc(LINE[s.line].short)} ${s.year} · ${s.cars.length - h} to go</small><div class="prog"><i style="width:${h / s.cars.length * 100}%"></i></div></div>${I.chev}</button>`).join('')}</div>` : ''}
       <div class="sec"><h2>By Year</h2></div>
       <div class="group">${Object.keys(years).sort((a, b) => b - a).map(y => `<button class="row" data-year-owned="${y}"><div class="rt"><b>${y}</b></div><span class="rv tnum">${years[y]}</span>${I.chev}</button>`).join('')}</div>
-      <div class="note">${I.info}<div id="syncline">${esc(syncText())}</div></div>`;
+      ${cloudNudge()}<div class="note">${I.info}<div id="syncline">${esc(syncText())}</div></div>`;
   },
   after: p => {
     animateRings(p.el);
     $('#me', p.el).onclick = openMe;
+    const fb = $('#friends', p.el); if (fb) fb.onclick = () => (window.HBC && HBC.member ? push(friendsPage()) : openAccount());
+    paintBadge();
     $$('[data-own]', p.el).forEach(b => b.onclick = () => openCustom());
+    $$('[data-acct]', p.el).forEach(b => b.onclick = openAccount);
     const all = $('[data-act="all"]', p.el); if (all) all.onclick = () => push(ownedPage());
     $$('[data-year-owned]', p.el).forEach(b => b.onclick = () => push(ownedPage(+b.dataset.yearOwned)));
   }
@@ -637,7 +645,7 @@ function placeThumb(seg) {
 }
 function lazyList(container, cars, sc, opts = {}) {
   let n = 0; const step = 40;
-  const more = () => { container.insertAdjacentHTML('beforeend', cars.slice(n, n + step).map(c => opts.grid ? pcard(c) : carRow(c, opts)).join('')); n += step; if (n >= cars.length) io.disconnect(); else { io.disconnect(); io.observe(container.lastElementChild); } };
+  const more = () => { container.insertAdjacentHTML('beforeend', cars.slice(n, n + step).map(c => opts.grid ? pcard(c, '', opts.uid || '') : carRow(c, opts)).join('')); n += step; if (n >= cars.length) io.disconnect(); else { io.disconnect(); io.observe(container.lastElementChild); } };
   const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(); }, { root: sc, rootMargin: '600px' });
   more();
 }
@@ -766,7 +774,7 @@ function carPage(c) {
     after: p => {
       bindOwn(p, c);
       const pi = $('.picin', p.el); if (pi) pi.onchange = async e => { const f = e.target.files[0]; if (f) { await setPhoto(c.id, f); p.refresh(); } };
-      const rm = $('#rmpic', p.el); if (rm) rm.onclick = () => { delete S.pics[c.id]; save(); refreshAll(); hud('Photo removed'); };
+      const rm = $('#rmpic', p.el); if (rm) rm.onclick = () => { if (S.pics[c.id] === 'c' && window.HBC) HBC.delPic(c.id); delete S.pics[c.id]; save(); refreshAll(); hud('Photo removed'); };
       const ed = $('#editc', p.el); if (ed) ed.onclick = () => openCustom(c.id);
       const dl = $('#delc', p.el); let armed = false;
       if (dl) dl.onclick = () => {
@@ -783,6 +791,7 @@ function ownBox(c) {
   return `<div class="ghead">In your collection</div><div class="group fadein">
     <div class="row"><div class="rt"><b>Quantity</b></div><span class="rv tnum" style="margin-right:8px">${o.q}</span><div class="stepper"><button id="qm" aria-label="One less">${I.minus}</button><i></i><button id="qp" aria-label="One more">${I.plus}</button></div></div>
     <div class="row"><div class="rt"><b>Condition</b></div><div class="segmini">${['carded', 'loose'].map(k => `<button class="${o.cond === k ? 'on' : ''}" data-cond="${k}">${k === 'carded' ? 'Carded' : 'Loose'}</button>`).join('')}</div></div>
+    ${WEB ? `<div class="row"><div class="rt"><b>Up for Trade</b><small>Friends see it in your trade list</small></div><button class="switch${o.tr ? ' on' : ''}" id="trsw" aria-label="Up for trade"><i></i></button></div>` : ''}
     <div class="row"><div class="rt"><b>Added</b></div><span class="rv">${new Date(o.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span></div>
   </div>`;
 }
@@ -796,6 +805,7 @@ function bindOwn(p, c) {
   if (qp) qp.onclick = () => { S.owned[c.id].q++; save(); redraw(); };
   if (qm) qm.onclick = () => { if (S.owned[c.id].q > 1) S.owned[c.id].q--; else { delete S.owned[c.id]; hud('Removed from Collection'); } save(); redraw(); };
   $$('[data-cond]', box).forEach(b => b.onclick = () => { S.owned[c.id].cond = b.dataset.cond; save(); redraw(); });
+  const tr = $('#trsw', box); if (tr) tr.onclick = () => { if (S.owned[c.id].tr) delete S.owned[c.id].tr; else S.owned[c.id].tr = 1; save(); redraw(); hud(S.owned[c.id].tr ? 'Up for trade' : 'Not for trade'); };
 }
 
 /* ---------- Checklist: every line, every year; list or tap-grid ---------- */
@@ -937,6 +947,9 @@ function openMe() {
   const n = Object.keys(S.owned).length;
   const sh = openSheet('Your Data', `
     <div class="note" style="margin-top:4px">${I.info}<div id="syncline">${esc(syncText())}</div></div>
+    ${WEB ? `<div class="group" style="margin-top:14px">${window.HBC && HBC.member
+      ? `<div class="row"><div class="rt"><b>Signed in as ${esc(HBC.member.name)}</b><small>${esc(HBC.user.email || '')}</small></div></div><button class="row" id="signout"><div class="rt"><b style="color:#FF3B30">Sign Out</b><small>Your collection stays safe in the cloud</small></div></button>`
+      : `<button class="row" id="acct2"><div class="rt"><b style="color:var(--accent)">Turn On Cloud Backup</b><small>Sign in once. Every change saves itself. New phone? Sign in, it’s all back.</small></div>${I.chev}</button>`}</div>` : ''}
     <div class="group" style="margin-top:14px"><button class="row" id="ownadd2"><div class="rt"><b style="color:var(--accent)">Add Any Car Yourself</b><small>Customs, store finds, anything not in the catalog</small></div>${I.chev}</button></div>
     ${WEB && !standalone() ? `<div class="group" style="margin-top:14px"><button class="row" id="inst2"><div class="rt"><b style="color:var(--accent)">Add to Home Screen</b><small>Opens like a real app, works offline</small></div>${I.chev}</button></div>` : ''}
     <div class="ghead">Backup</div>
@@ -973,7 +986,7 @@ function openMe() {
     const f = e.target.files[0]; if (!f) return;
     try {
       const j = JSON.parse(await f.text()); let k = 0;
-      for (const [id, o] of Object.entries(j.owned || {})) if (BYID[id] && o && typeof o === 'object') { S.owned[id] = { q: Math.max(1, +o.q || 1), cond: o.cond === 'loose' ? 'loose' : 'carded', t: +o.t || Date.now() }; k++; }
+      for (const [id, o] of Object.entries(j.owned || {})) if (BYID[id] && o && typeof o === 'object') { S.owned[id] = { q: Math.max(1, +o.q || 1), cond: o.cond === 'loose' ? 'loose' : 'carded', t: +o.t || Date.now(), ...(o.tr ? { tr: 1 } : {}) }; k++; }
       for (const [id, u] of Object.entries(j.custom || {})) if (/^my-[a-z0-9]+$/.test(id) && u && typeof u.name === 'string') S.custom[id] = cleanCustom(u);
       for (const [id, v] of Object.entries(j.pics || {})) if (typeof v === 'string') S.pics[id] = v;
       rebuildCatalog();
@@ -982,6 +995,8 @@ function openMe() {
       save(); refreshAll(); closeSheet(); hud(`Restored ${k} cars`);
     } catch (err) { hud('That file isn’t a HaulBook backup', 'acc'); }
   };
+  const a2 = $('#acct2', sh); if (a2) a2.onclick = () => { closeSheet(); setTimeout(openAccount, 380); };
+  const so = $('#signout', sh); if (so) so.onclick = async () => { await HBC.signOut(); closeSheet(); refreshAll(); hud('Signed out'); };
   const i2 = $('#inst2', sh); if (i2) i2.onclick = () => { closeSheet(); setTimeout(openInstall, 380); };
   $('#ownadd2', sh).onclick = () => { closeSheet(); setTimeout(() => openCustom(), 380); };
   let armed = false;
@@ -1010,6 +1025,15 @@ async function assetsNs() {
 }
 async function setPhoto(id, file) {
   hud('Saving photo…');
+  if (WEB) {
+    try {
+      const cv = await shrink(file, 720, .72); const d = cv.toDataURL('image/jpeg', .72);
+      if (window.HBC && HBC.member) { await HBC.putPic(id, d); S.pics[id] = 'c'; }
+      else S.pics[id] = d;
+      save(); refreshAll(); hud(window.HBC && HBC.member ? 'Photo saved and backed up' : 'Photo saved on this phone');
+    } catch (e) { hud('Couldn’t save that photo', 'acc'); }
+    return;
+  }
   try {
     const a = await assetsNs();
     if (a) {
@@ -1068,23 +1092,39 @@ let instEvt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEvt = e; });
 function standalone() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
 function webSetup() {
+  try { const jc = new URLSearchParams(location.search).get('join'); if (jc) { localStorage.setItem('hb-join', jc.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20)); history.replaceState(null, '', location.pathname); } } catch (e) {}
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (standalone()) return;
   let seen = 0; try { seen = +localStorage.getItem('hb-inst') || 0; } catch (e) {}
   if (Date.now() - seen < 3 * 864e5) return;
-  setTimeout(() => { try { localStorage.setItem('hb-inst', Date.now()); } catch (e) {} openInstall(); }, 2600);
+  setTimeout(() => { try { localStorage.setItem('hb-inst', Date.now()); } catch (e) {} openInstall(); }, seen ? 2600 : 1400);
 }
+function joinCode() { try { return localStorage.getItem('hb-join') || ''; } catch (e) { return ''; } }
 function openInstall() {
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  const sh = openSheet('Put HaulBook on your home screen', `
+  const ua = navigator.userAgent;
+  const ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const android = /android/i.test(ua);
+  const inApp = /FBAN|FBAV|Instagram|Snapchat|Line\/|MicroMessenger|TikTok|; wv\)/i.test(ua);
+  const iosOther = ios && /CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+  const share = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg>';
+  const plus = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+  const step = (n, ic, html) => `<li class="istep"><span class="inum">${n}</span><span class="iic">${ic}</span><span class="itx">${html}</span></li>`;
+  let steps, title = ios ? 'Install on your iPhone' : android ? 'Install on your Android' : 'Install on your phone';
+  if (inApp) steps = `<p class="iwarn">You opened this inside another app. Install only works from ${ios ? 'Safari' : 'Chrome'}.</p><ol class="isteps">${step(1, dots, `Tap the <b>⋯</b> or <b>⋮</b> menu in this app`)}${step(2, share, `Tap <b>Open in ${ios ? 'Safari' : 'Chrome'}</b> (or Open in Browser)`)}${step(3, plus, 'Then follow the steps that pop up there')}</ol>`;
+  else if (ios) steps = `<ol class="isteps">${step(1, share, iosOther ? 'Tap the <b>Share</b> button (top right or bottom of the browser)' : 'Tap the <b>Share</b> button at the bottom of Safari')}${step(2, plus, 'Scroll down and tap <b>Add to Home Screen</b>')}${step(3, '<img src="icon-192.png" alt="" width="22" height="22" style="border-radius:6px">', 'Tap <b>Add</b>, then open HaulBook from your home screen')}</ol>`;
+  else if (instEvt) steps = `<button class="btn primary" id="instgo" style="width:100%">Install HaulBook</button><p class="foot" style="padding:10px 4px 0">One tap. It lands on your home screen like any app.</p>`;
+  else if (android) steps = `<ol class="isteps">${step(1, dots, 'Tap the <b>⋮</b> menu at the top right of Chrome')}${step(2, plus, 'Tap <b>Install app</b> or <b>Add to Home screen</b>')}${step(3, '<img src="icon-192.png" alt="" width="22" height="22" style="border-radius:6px">', 'Tap <b>Install</b>, then open HaulBook from your home screen')}</ol>`;
+  else steps = `<p class="foot" style="padding:0 4px 10px">HaulBook is made for your phone. Open this same link on your iPhone (in Safari) or Android (in Chrome), and the steps will show up there.</p>`;
+  const code = joinCode();
+  const sh = openSheet(title, `
     <div class="inst">
       <div class="inst-ic"><img src="icon-192.png" alt=""></div>
-      <p>It opens full screen like a real app and works offline. Your collection stays on this phone. Save a backup now and then from the gear icon.</p>
-      ${ios ? `<ol><li>Tap the <b>Share</b> button at the bottom of Safari</li><li>Scroll down, tap <b>Add to Home Screen</b></li><li>Tap <b>Add</b></li></ol>`
-            : instEvt ? `<button class="btn primary" id="instgo" style="width:100%">Install HaulBook</button>`
-            : `<ol><li>Tap the <b>⋮</b> menu in Chrome</li><li>Tap <b>Add to Home screen</b> or <b>Install app</b></li></ol>`}
-      <button class="btn gray" id="instno" style="width:100%;margin-top:10px">Not now</button>
+      <p>Free, no app store. It opens full screen like a real app and works offline.</p>
+      ${steps}
+      ${code ? `<div class="icode">Your group code: <b>${esc(code)}</b><small>You’ll type it once when you make your account in the app.</small></div>` : ''}
+      <button class="btn gray" id="instno" style="width:100%;margin-top:12px">${ios || android ? 'Not now' : 'Got it'}</button>
     </div>`);
   const go = $('#instgo', sh); if (go) go.onclick = async () => { instEvt.prompt(); await instEvt.userChoice.catch(() => {}); instEvt = null; closeSheet(); };
   $('#instno', sh).onclick = closeSheet;
@@ -1195,6 +1235,228 @@ function closeScanner() {
   APP.classList.add('intro'); bt.classList.add('gone'); setTimeout(() => bt.remove(), 750); setTimeout(() => APP.classList.remove('intro'), 1300);
   placeTind();
   connectAccount();
-  if (WEB) webSetup();
+  if (WEB) { webSetup(); cloudSetup(); }
   window.HB = { search, CARS, SERIES, S: () => S, showTab, push, carPage, BYID };
 })();
+
+/* ---------- cloud backup, friends and trades (website build; rules enforced by Firebase) ---------- */
+let cloudOK = false, refreshT = null;
+const softRefresh = () => { clearTimeout(refreshT); refreshT = setTimeout(refreshAll, 250); };
+function cloudSetup() {
+  if (!window.HB_FIREBASE) return;
+  const s = document.createElement('script'); s.type = 'module'; s.src = 'cloud.js?v=' + (window.HB_VER || 1);
+  s.onerror = () => setSync('error');
+  window.addEventListener('hbc-ready', () => { cloudOK = true; HBC.on(onCloud); }, { once: true });
+  document.head.appendChild(s);
+}
+function cloudText() {
+  const C = window.HBC;
+  if (!C || !C.ready) return 'Saved on this phone.';
+  if (!C.member) return 'Saved on this phone only. Turn on Cloud Backup so a lost or new phone gets it all back.';
+  return C.state === 'error' ? 'Couldn’t reach the cloud. Saved on this phone; it will retry.'
+    : C.state === 'saving' ? 'Backing up…'
+    : `Backed up to the cloud as ${C.member.name}. Every change saves itself.`;
+}
+function cloudNudge() {
+  if (!WEB || (window.HBC && HBC.member) || !(window.HBC && HBC.ready)) return '';
+  return `<button class="cloudcard" data-acct="1"><span class="cc-ic">${I.swap}</span><span><b>Back up and trade with friends</b><small>Sign in once and every change saves to the cloud. See your crew’s collections and swap cars.</small></span>${I.chev}</button>`;
+}
+function onCloud(what) {
+  const C = HBC;
+  if (what === 'sync') { setSync(C.state); return; }
+  if (what === 'pics') { softRefresh(); return; }
+  if (what && what.first !== undefined) {
+    // first sign-in on this phone: combine what's here with what's in the cloud
+    const r = C.fromDoc(what.first);
+    for (const [id, o] of Object.entries(r.owned)) { const m = S.owned[id]; S.owned[id] = m ? { ...o, q: Math.max(o.q, m.q), t: Math.min(o.t, m.t) } : o; }
+    Object.assign(S.want, r.want); Object.assign(S.custom, r.custom);
+    for (const id of Object.keys(r.pics)) if (!S.pics[id] || S.pics[id] === 'c') S.pics[id] = 'c';
+    for (const id of Object.keys(S.want)) if (S.owned[id]) delete S.want[id];
+    rebuildCatalog();
+    const local = Object.entries(S.pics).filter(([, v]) => typeof v === 'string' && v.startsWith('data:'));
+    (async () => { for (const [id, d] of local) { try { await C.putPic(id, d); S.pics[id] = 'c'; } catch (e) {} } save(); })();
+    C.lastT = Date.now(); save(); refreshAll(); return;
+  }
+  if (what === 'cols') {
+    // a change made on another phone of yours comes in here
+    const mine = C.user && C.cols[C.user.uid];
+    if (mine && mine.t && C.lastT && mine.t > C.lastT && mine.dev !== DEV) {
+      const r = C.fromDoc(mine); S.owned = r.owned; S.want = r.want; S.custom = r.custom;
+      S.pics = Object.fromEntries(Object.keys(r.pics).map(id => [id, 'c']));
+      try { localStorage.setItem(KEY4, JSON.stringify(S)); } catch (e) {}
+      rebuildCatalog();
+    }
+    if (mine && mine.t) C.lastT = Math.max(C.lastT || 0, mine.t);
+    softRefresh(); return;
+  }
+  if (what === 'trades') { applyTrades(); paintBadge(); softRefresh(); return; }
+  if (what === 'auth' || what === 'members') { softRefresh(); setSync(C.state || 'synced'); }
+}
+const DEV = window.HB_DEV = Math.random().toString(36).slice(2, 10);
+function friendOwned(uid) { const d = window.HBC && HBC.cols[uid]; if (!d) return {}; return d._o || (d._o = HBC.fromDoc(d).owned); }
+function friendName(uid) { const m = window.HBC && HBC.members.find(x => x.uid === uid); return m ? m.name : 'Friend'; }
+const forTrade = (owned) => Object.keys(owned).filter(id => BYID[id] && (owned[id].tr || owned[id].q > 1));
+function paintBadge() {
+  const n = window.HBC && HBC.user ? HBC.trades.filter(t => t.to === HBC.user.uid && t.status === 'open').length : 0;
+  $$('#tbadge').forEach(b => { b.textContent = n || ''; b.classList.toggle('on', n > 0); });
+}
+function addCar(id, by = 1) { if (!BYID[id]) return; const o = S.owned[id]; if (o) o.q += by; else { S.owned[id] = { q: by, cond: 'carded', t: Date.now() }; delete S.want[id]; } }
+function takeCar(id) { const o = S.owned[id]; if (!o) return; if (o.q > 1) o.q--; else delete S.owned[id]; }
+function applyTrades() {
+  const C = HBC; if (!C.user) return;
+  // trades you offered that your friend accepted: move your side now
+  C.trades.filter(t => t.from === C.user.uid && t.status === 'accepted' && !t.appliedFrom && !t._doing).forEach(async t => {
+    t._doing = true;
+    try { t.give.forEach(takeCar); t.get.forEach(id => addCar(id)); save(); await C.markApplied(t.id); refreshAll(); hud(`${t.toName || 'Your friend'} accepted your trade`); }
+    catch (e) { t._doing = false; }
+  });
+}
+
+/* account: sign in or join with the group code */
+function openAccount() {
+  if (!window.HBC) { hud('Still connecting. Try again in a second.', 'acc'); return; }
+  let mode = 'join';
+  const sh = openSheet('Cloud Backup', '<div id="acctbody"></div>');
+  const draw = () => {
+    $('#acctbody', sh).innerHTML = `
+      <div class="seg" id="aseg" style="margin:4px 0 14px">${[['join', 'New Here'], ['in', 'Sign In']].map(([k, n]) => `<button class="${mode === k ? 'on' : ''}" data-am="${k}">${n}</button>`).join('')}<span class="thumbk"></span></div>
+      <div class="form">
+        ${mode === 'join' ? `<label class="fld"><span>Your name</span><input id="an" maxlength="30" autocomplete="nickname" placeholder="What friends see"></label>` : ''}
+        <label class="fld"><span>Email</span><input id="ae" type="email" autocomplete="email" inputmode="email" placeholder="you@email.com"></label>
+        <label class="fld"><span>Password</span><input id="ap" type="password" autocomplete="${mode === 'join' ? 'new-password' : 'current-password'}" placeholder="${mode === 'join' ? '6 or more characters' : ''}"></label>
+        ${mode === 'join' ? `<label class="fld"><span>Group code</span><input id="ac" autocapitalize="characters" autocomplete="off" placeholder="From Shaun" value="${esc(joinCode())}"></label>` : ''}
+      </div>
+      <div id="aerr" class="aerr"></div>
+      <button class="btn primary" id="ago" style="width:100%;margin-top:12px">${mode === 'join' ? 'Create Account' : 'Sign In'}</button>
+      ${mode === 'in' ? `<button class="btn gray" id="aforgot" style="width:100%;margin-top:10px">Forgot Password</button>` : ''}
+      <div class="foot" style="padding-top:14px">Your collection, quantities, hunt list and your own photos back up by themselves after every change. Friends in your group can see your collection, but only you can change it.</div>`;
+    placeThumb($('#aseg', sh));
+    $$('[data-am]', sh).forEach(b => b.onclick = () => { mode = b.dataset.am; draw(); });
+    const err = t => { $('#aerr', sh).textContent = t || ''; };
+    $('#ago', sh).onclick = async () => {
+      const v = id => ($('#' + id, sh) || {}).value || '';
+      if (mode === 'join' && !v('an').trim()) return err('Add your name.');
+      if (!v('ae').trim() || !v('ap')) return err('Add your email and password.');
+      if (mode === 'join' && !v('ac').trim()) return err('Add the group code.');
+      const b = $('#ago', sh); b.disabled = true; b.textContent = 'One sec…';
+      const e = mode === 'join' ? await HBC.signUp(v('an'), v('ae'), v('ap'), v('ac')) : await HBC.signIn(v('ae'), v('ap'));
+      if (e) { err(e); b.disabled = false; b.textContent = mode === 'join' ? 'Create Account' : 'Sign In'; return; }
+      closeSheet(); hud(mode === 'join' ? 'You’re in. Backing up now.' : 'Signed in. Loading your collection.');
+    };
+    const fg = $('#aforgot', sh); if (fg) fg.onclick = async () => { const e = await HBC.reset(($('#ae', sh) || {}).value || ''); err(e || 'Check your email for a reset link.'); };
+  };
+  draw();
+}
+
+/* friends */
+function friendsPage() {
+  return {
+    title: 'Friends', back: 'Collection',
+    render: () => {
+      const C = HBC, me = C.user.uid;
+      const others = C.members.filter(m => m.uid !== me).map(m => ({ ...m, d: C.cols[m.uid] })).sort((a, b) => ((b.d && b.d.n) || 0) - ((a.d && a.d.n) || 0));
+      const inc = C.trades.filter(t => t.to === me && t.status === 'open').length;
+      const myNeed = id => !S.owned[id];
+      return `<div class="group" style="margin-top:8px"><button class="row" id="trades"><div class="rt"><b style="color:var(--accent);font-weight:600">Trades</b><small>${inc ? `${inc} waiting on you` : 'Offers you sent and got'}</small></div>${inc ? `<span class="nbadge on" style="position:static">${inc}</span>` : ''}${I.chev}</button></div>
+        <div class="ghead">Your group · ${others.length + 1} collectors</div>
+        ${others.length ? `<div class="group">${others.map(m => { const o = friendOwned(m.uid); const ids = Object.keys(o).filter(id => BYID[id]); const tr = forTrade(o).filter(myNeed).length; const star = ids.map(id => BYID[id]).find(c => c.img); return `<button class="row" data-friend="${esc(m.uid)}" style="--inset:76px"><div class="thumb" style="width:52px;height:52px;border-radius:14px;overflow:hidden;position:relative;flex:none">${star ? art(star) : `<div class="art"><div class="gen" style="background:var(--hot)"><span class="gi">${I.car}</span></div></div>`}</div><div class="rt"><b style="font-weight:600">${esc(m.name)}</b><small>${((m.d && m.d.n) || 0).toLocaleString()} cars${tr ? ` · ${tr} for trade you need` : ''}</small></div>${I.chev}</button>`; }).join('')}</div>`
+          : `<div class="empty"><b>Nobody else yet</b>Send your friends the link and the group code. Once they join, their collections show up here.</div>`}
+        <div class="foot" style="padding-top:14px">You can look at anyone’s collection. Only the owner can change it, and a trade only goes through when both of you say yes.</div>`;
+    },
+    after: p => {
+      $('#trades', p.el).onclick = () => push(tradesPage());
+      $$('[data-friend]', p.el).forEach(b => b.onclick = () => push(friendPage(b.dataset.friend)));
+    }
+  };
+}
+function friendPage(uid) {
+  let tab = 'trade';
+  return {
+    title: friendName(uid), back: 'Friends',
+    render: () => {
+      const o = friendOwned(uid), ids = Object.keys(o).filter(id => BYID[id]);
+      const total = ids.reduce((a, id) => a + o[id].q, 0);
+      const tr = forTrade(o), need = tr.filter(id => !S.owned[id]);
+      const have = ids.filter(id => !S.owned[id] && S.want[id]);
+      const lists = { trade: tr, need: ids.filter(id => !S.owned[id]), all: ids };
+      return `<div class="summary fadein"><div><div class="big"><span class="bignum">${total.toLocaleString()}</span><small>cars</small></div><div class="muted" style="font-size:15px;margin-top:6px">${new Set(ids.map(id => BYID[id].base)).size} castings · view only</div></div>
+          <div class="stats"><div><b>${tr.length}</b>For trade</div><div><b>${need.length}</b>Trade, you need</div><div><b>${have.length}</b>On your hunt</div></div></div>
+        <div class="actions" style="grid-template-columns:1fr"><button class="btn primary" id="propose">${I.swap.replace('<svg', '<svg width="18" height="18"')}Propose a Trade</button></div>
+        <div class="vtabs" style="padding-top:18px">${[['trade', 'For Trade'], ['need', 'You Need'], ['all', 'Everything']].map(([k, n]) => `<button class="chip${tab === k ? ' on' : ''}" data-ft="${k}">${n} · ${lists[k].length}</button>`).join('')}</div>
+        <div class="pgrid" id="flist" style="padding-top:12px"></div>
+        ${lists[tab].length ? '' : `<div class="empty" style="padding-top:10px"><b>${tab === 'trade' ? 'Nothing marked for trade yet' : 'Nothing here'}</b>${tab === 'trade' ? 'Spares (2 or more of a car) and cars they mark Up for Trade show here.' : ''}</div>`}`;
+    },
+    after: p => {
+      const o = friendOwned(uid), ids = Object.keys(o).filter(id => BYID[id]);
+      const lists = { trade: forTrade(o), need: ids.filter(id => !S.owned[id]), all: ids };
+      const cs = lists[tab].map(id => BYID[id]).sort((a, b) => b.year - a.year || a.name.localeCompare(b.name));
+      lazyList($('#flist', p.el), cs, p.sc, { grid: true, uid });
+      $$('[data-ft]', p.el).forEach(b => b.onclick = () => { tab = b.dataset.ft; p.refresh(); });
+      $('#propose', p.el).onclick = () => push(tradeBuilder(uid));
+    }
+  };
+}
+function tradeBuilder(uid) {
+  const give = new Set(), get = new Set(); let allMine = false;
+  const tile = (c, on, side, u) => `<button class="gtile${on ? ' on' : ''}" data-pick="${side}" data-id="${esc(c.id)}"><div class="pa">${art(c, { uid: u })}<span class="ck">${I.check}</span></div><b>${esc(c.title)}</b><small>${esc(LINE[c.line].short)} · ${c.year}</small></button>`;
+  return {
+    title: 'New Trade', back: friendName(uid),
+    render: () => {
+      const theirs = forTrade(friendOwned(uid)).map(id => BYID[id]).sort((a, b) => (S.owned[a.id] ? 1 : 0) - (S.owned[b.id] ? 1 : 0) || b.year - a.year);
+      const mineIds = allMine ? Object.keys(S.owned).filter(id => BYID[id]) : forTrade(S.owned);
+      const mine = mineIds.map(id => BYID[id]).sort((a, b) => b.year - a.year);
+      return `<div class="ghead">You get from ${esc(friendName(uid))} · ${get.size} picked</div>
+        ${theirs.length ? `<div class="tgrid">${theirs.map(c => tile(c, get.has(c.id), 'get', uid)).join('')}</div>` : `<div class="empty"><b>They haven’t marked anything for trade</b>Ask them to flip Up for Trade on a car, or have spares.</div>`}
+        <div class="ghead" style="padding-top:26px">You give · ${give.size} picked</div>
+        <div class="vtabs" style="padding:0 16px 12px"><button class="chip${allMine ? '' : ' on'}" data-mine="0">Spares + For Trade</button><button class="chip${allMine ? ' on' : ''}" data-mine="1">All My Cars</button></div>
+        ${mine.length ? `<div class="tgrid">${mine.slice(0, 300).map(c => tile(c, give.has(c.id), 'give', '')).join('')}</div>` : `<div class="empty"><b>No spares yet</b>Tap All My Cars, or mark cars Up for Trade on their page.</div>`}
+        <div class="form" style="margin:22px 16px 0"><label class="fld"><span>Note (optional)</span><input id="tnote" maxlength="200" placeholder="Meet up Saturday?"></label></div>
+        <div class="actions" style="grid-template-columns:1fr"><button class="btn primary" id="send"${give.size || get.size ? '' : ' disabled'}>Send Offer: ${give.size} for ${get.size}</button></div>
+        <div class="foot">Nothing moves until ${esc(friendName(uid))} accepts. Then both collections update on their own.</div>`;
+    },
+    after: p => {
+      $$('[data-pick]', p.el).forEach(b => b.onclick = () => { const set = b.dataset.pick === 'give' ? give : get; const id = b.dataset.id; set.has(id) ? set.delete(id) : set.add(id); haptic(6); const n = $('#tnote', p.el).value; p.refresh(); $('#tnote', p.el).value = n; });
+      $$('[data-mine]', p.el).forEach(b => b.onclick = () => { allMine = b.dataset.mine === '1'; p.refresh(); });
+      $('#send', p.el).onclick = async () => {
+        const b = $('#send', p.el); b.disabled = true; b.textContent = 'Sending…';
+        try { await HBC.propose(uid, [...give], [...get], $('#tnote', p.el).value); hud('Offer sent'); pop(); }
+        catch (e) { hud('Couldn’t send. Try again.', 'acc'); b.disabled = false; }
+      };
+    }
+  };
+}
+function tradesPage() {
+  const thumbs = (ids, uid) => `<div class="tthumbs">${ids.slice(0, 6).map(id => BYID[id] ? `<div class="tth">${art(BYID[id], { uid })}</div>` : '').join('')}${ids.length > 6 ? `<span class="more">+${ids.length - 6}</span>` : ''}</div>`;
+  const names = ids => ids.map(id => BYID[id] ? BYID[id].title : '').filter(Boolean).join(', ');
+  return {
+    title: 'Trades', back: 'Friends',
+    render: () => {
+      const me = HBC.user.uid, ts = HBC.trades;
+      if (!ts.length) return `<div class="empty"><b>No trades yet</b>Open a friend’s collection and tap Propose a Trade.</div>`;
+      const label = { open: 'Waiting', accepted: 'Done', declined: 'Declined', cancelled: 'Cancelled' };
+      return ts.map(t => {
+        const inc = t.to === me, other = inc ? t.fromName : t.toName;
+        const youGive = inc ? t.get : t.give, youGet = inc ? t.give : t.get;
+        return `<div class="tcard fadein"><div class="thd"><b>${inc ? `${esc(other)} offers you` : `You offered ${esc(other)}`}</b><span class="tst ${t.status}">${label[t.status] || t.status}</span></div>
+          <div class="tside"><small>You get ${youGet.length}</small>${thumbs(youGet, inc ? t.from : t.to)}<p>${esc(names(youGet))}</p></div>
+          <div class="tside"><small>You give ${youGive.length}</small>${thumbs(youGive, '')}<p>${esc(names(youGive))}</p></div>
+          ${t.note ? `<div class="tnote">“${esc(t.note)}”</div>` : ''}
+          ${t.status === 'open' ? (inc ? `<div class="actions" style="padding:12px 0 0"><button class="btn gray" data-dec="${esc(t.id)}">Decline</button><button class="btn primary" data-acc="${esc(t.id)}">Accept</button></div>` : `<div class="actions" style="grid-template-columns:1fr;padding:12px 0 0"><button class="btn gray" data-can="${esc(t.id)}">Cancel Offer</button></div>`) : ''}
+        </div>`;
+      }).join('');
+    },
+    after: p => {
+      const find = id => HBC.trades.find(t => t.id === id);
+      $$('[data-acc]', p.el).forEach(b => b.onclick = async () => {
+        const t = find(b.dataset.acc); if (!t) return;
+        const missing = t.get.filter(id => !S.owned[id]);
+        if (missing.length) { hud(`You don’t have ${BYID[missing[0]] ? BYID[missing[0]].title : 'one of those'} anymore`, 'acc'); return; }
+        b.disabled = true;
+        try { await HBC.answer(t.id, 'accepted'); t.get.forEach(takeCar); t.give.forEach(id => addCar(id)); save(); refreshAll(); hud('Trade done. Your collection is updated.'); confetti(); }
+        catch (e) { b.disabled = false; hud('Couldn’t accept. Try again.', 'acc'); }
+      });
+      $$('[data-dec]', p.el).forEach(b => b.onclick = async () => { try { await HBC.answer(b.dataset.dec, 'declined'); hud('Declined'); } catch (e) { hud('Try again', 'acc'); } });
+      $$('[data-can]', p.el).forEach(b => b.onclick = async () => { try { await HBC.cancel(b.dataset.can); hud('Offer cancelled'); } catch (e) { hud('Try again', 'acc'); } });
+    }
+  };
+}

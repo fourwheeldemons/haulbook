@@ -1,5 +1,5 @@
-const V = 'hb-1796866325';
-const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'cars.json', 'wiki.json', 'otd.json', 'photos.json', 'img/063.jpg', 'icon-192.png', 'manifest.webmanifest'];
+const V = 'hb-1796866872';
+const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'cloud.js', 'cars.json', 'wiki.json', 'otd.json', 'photos.json', 'img/063.jpg', 'icon-192.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'hb-img').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

@@ -1,0 +1,76 @@
+rules_version = '2';
+// HaulBook: invite-only group. Members can VIEW everyone's collection; only the owner can change their own.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function member() { return signedIn() && exists(/databases/$(database)/documents/members/$(request.auth.uid)); }
+    function me(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // the group code lives here; nobody can read or change it from the app
+    match /config/{doc} { allow read, write: if false; }
+
+    // joining needs the right group code
+    match /members/{uid} {
+      allow read: if member();
+      allow create: if me(uid)
+        && request.resource.data.keys().hasOnly(['name', 'code', 't'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 30
+        && request.resource.data.code == get(/databases/$(database)/documents/config/group).data.code;
+      allow update: if me(uid) && member()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 't'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 30;
+      allow delete: if false;
+    }
+
+    // each person's collection: everyone in the group can look, only the owner can write
+    match /cols/{uid} {
+      allow read: if member();
+      allow write: if member() && me(uid);
+    }
+
+    // your own photos, shrunk; id is "<uid>_<carId>"
+    match /pics/{pid} {
+      allow read: if member();
+      allow create, update: if member()
+        && request.resource.data.uid == request.auth.uid
+        && pid.matches(request.auth.uid + '_.+')
+        && request.resource.data.d is string
+        && request.resource.data.d.size() < 600000;
+      allow delete: if member() && resource.data.uid == request.auth.uid;
+    }
+
+    // trades: only the two people in a trade can see it; only the receiver can accept or decline
+    match /trades/{tid} {
+      allow read: if member() && (request.auth.uid == resource.data.from || request.auth.uid == resource.data.to);
+      allow create: if member()
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string && request.resource.data.to != request.auth.uid
+        && exists(/databases/$(database)/documents/members/$(request.resource.data.to))
+        && request.resource.data.status == 'open'
+        && request.resource.data.appliedFrom == false && request.resource.data.appliedTo == false
+        && request.resource.data.give is list && request.resource.data.get is list
+        && request.resource.data.give.size() <= 60 && request.resource.data.get.size() <= 60
+        && request.resource.data.give.size() + request.resource.data.get.size() > 0;
+      allow update: if member()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'appliedFrom', 'appliedTo', 't2'])
+        && (
+          // receiver accepts or declines an open offer
+          (request.auth.uid == resource.data.to && resource.data.status == 'open'
+            && request.resource.data.status in ['accepted', 'declined']
+            && request.resource.data.appliedFrom == resource.data.appliedFrom)
+          // sender cancels an open offer
+          || (request.auth.uid == resource.data.from && resource.data.status == 'open'
+            && request.resource.data.status == 'cancelled'
+            && request.resource.data.appliedFrom == resource.data.appliedFrom
+            && request.resource.data.appliedTo == resource.data.appliedTo)
+          // sender confirms their side moved after an accept
+          || (request.auth.uid == resource.data.from && resource.data.status == 'accepted'
+            && request.resource.data.status == 'accepted'
+            && request.resource.data.appliedFrom == true
+            && request.resource.data.appliedTo == resource.data.appliedTo)
+        );
+      allow delete: if false;
+    }
+  }
+}
