@@ -811,8 +811,8 @@ function valueBox(c) {
   const q = encodeURIComponent(valueQuery(c)), q2 = encodeURIComponent((c.base || c.name) + ' ' + c.year);
   const links = [
     ['eBay Sold Listings', 'What it actually sold for lately', `https://www.ebay.com/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1&_sop=13`],
-    ['hobbyDB', 'Value from verified sales (may ask you to verify you’re human)', `https://www.hobbydb.com/marketplaces/hobbydb/catalog_items?filters%5Bq%5D%5B0%5D=${q2}`],
-    ['HW Price Guide', 'Few free searches a day; some prices need their paid plan', `https://hwpriceguide.com/search/?q=${encodeURIComponent(c.base || c.name).replace(/%20/g, '+')}`]
+    ['hobbyDB', 'Value from verified sales', `https://www.hobbydb.com/marketplaces/hobbydb/catalog_items?filters%5Bq%5D%5B0%5D=${q2}`],
+    ['HW Price Guide', 'Limited free searches', `https://hwpriceguide.com/search/?q=${encodeURIComponent(c.base || c.name).replace(/%20/g, '+')}`]
   ];
   return `<div class="ghead">Value</div><div class="group">
     ${c.year === 1968 ? `<a class="row" href="https://www.npr.org/2022/12/16/1143282569/why-hot-wheels-are-one-of-the-most-inflation-proof-toys-in-american-history" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><div class="rt"><b>Price new</b><small>1968 launch price, per NPR</small></div><span class="rv">69¢ to 89¢</span></a>` : ''}
