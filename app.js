@@ -259,7 +259,7 @@ function carRow(c, opts = {}) {
 }
 function pcard(c, cls = '') {
   const o = own(c);
-  return `<button class="pcard ${cls}" data-car="${esc(c.id)}"><div class="pa">${art(c)}${o ? `<span class="owned-dot" aria-label="In collection">${I.check}</span>` : ''}</div><b>${esc(c.title)}${c.variant ? ` <span class="muted" style="font-weight:400">· ${esc(c.variant)}</span>` : ''}</b><small>${esc(c.line === 'Mainline' ? c.series : LINE[c.line].short)} · ${c.year}</small></button>`;
+  return `<button class="pcard ${cls}" data-car="${esc(c.id)}"><div class="pa">${art(c)}${o && o.q > 1 ? `<span class="qtag">×${o.q}</span>` : ''}${o ? `<span class="owned-dot" aria-label="In collection">${I.check}</span>` : ''}</div><b>${esc(c.title)}${c.variant ? ` <span class="muted" style="font-weight:400">· ${esc(c.variant)}</span>` : ''}</b><small>${esc(c.line === 'Mainline' ? c.series : LINE[c.line].short)} · ${c.year}</small></button>`;
 }
 function hl(text, q) {
   const toks = norm(q).split(' ').filter(t => t.length > 1);
@@ -539,10 +539,17 @@ function linePhoto(lineId) {
   const d = cs.find(c => photoOf(c).kind === 'diecast') || cs[hash(lineId) % Math.max(1, cs.length)];
   return d ? photoOf(d).ph.join(',') : null;
 }
+const LHERO = {};
+function lineHero(lineId, year) {
+  const k = lineId + '|' + (year || 0); if (k in LHERO) return LHERO[k];
+  const cs = CARS.filter(c => c.line === lineId && c.img && (!year || c.year === year)).sort((a, b) => b.year - a.year);
+  return LHERO[k] = cs[hash(lineId) % Math.min(6, Math.max(1, cs.length))] || null;
+}
 function lineCard(L, year) {
   const st = lineStats(L.id, year);
-  const src = linePhoto(L.id);
+  const src = WEB ? null : linePhoto(L.id);
   const fake = CARS.find(c => c.line === L.id);
+  if (WEB) { const hero = lineHero(L.id, year); if (hero) return `<button class="lcard" data-line="${esc(L.id)}" data-year="${year || ''}"><div class="lbg">${art(hero)}</div><div class="lt"><b>${esc(L.short)}</b><small>${year ? year + ' · ' : ''}${st.have} of ${st.total}</small><div class="bar"><i style="width:${st.total ? st.have / st.total * 100 : 0}%"></i></div></div></button>`; }
   return `<button class="lcard" data-line="${esc(L.id)}" data-year="${year || ''}"><div class="lbg">${src ? `<img data-ph="${src}" alt="" onload="this.classList.add('ld')">` : genArt(fake)}</div><div class="lt"><b>${esc(L.short)}</b><small>${year ? year + ' · ' : ''}${st.have} of ${st.total}</small><div class="bar"><i style="width:${st.total ? st.have / st.total * 100 : 0}%"></i></div></div></button>`;
 }
 
@@ -569,9 +576,11 @@ ROOT.collection = () => ({
     const recent = ownedIds.sort((a, b) => S.owned[b].t - S.owned[a].t).slice(0, 12).map(id => BYID[id]);
     const close = SERIES.map(s => ({ s, h: s.cars.filter(own).length })).filter(x => x.s.cars.length > 1 && x.h < x.s.cars.length && x.h / x.s.cars.length >= .6).sort((a, b) => (b.h / b.s.cars.length) - (a.h / a.s.cars.length) || b.s.year - a.s.year).slice(0, 5);
     const years = {}; ownedIds.forEach(id => { const y = BYID[id].year; years[y] = (years[y] || 0) + 1; });
+    const star = ownedIds.map(id => BYID[id]).filter(c => myPic(c) || dcUrl(c, 1)).sort((a, b) => S.owned[b.id].t - S.owned[a.id].t)[0];
     return `
+      ${star ? `<button class="showroom fadein" data-car="${esc(star.id)}" style="display:block;width:calc(100% - 32px);text-align:left"><div class="stagebox">${art(star, { eager: true })}<span class="tagline">Latest in the garage</span></div><div class="info"><b>${esc(star.title)}</b><small>${esc(LINE[star.line].short)} · ${esc(star.series)} · ${star.year}</small><span class="go">View</span></div></button>` : ''}
       <div class="summary fadein">
-        <div><div class="big">${total.toLocaleString()}<small>cars</small></div><div class="muted" style="font-size:15px;margin-top:6px">${castings} castings · ${new Set(ownedIds.map(id => BYID[id].line)).size} lines</div></div>
+        <div><div class="big"><span class="bignum">${total.toLocaleString()}</span><small>cars</small></div><div class="muted" style="font-size:15px;margin-top:6px">${castings} castings · ${new Set(ownedIds.map(id => BYID[id].line)).size} lines</div></div>
         <div class="stats"><div><b>${done}</b>Sets done</div><div><b>${Object.keys(S.want).length}</b>Hunting</div><div><b>${dupes}</b>Spares</div></div>
       </div>
       <div class="sec"><h2>Recently Added</h2><button class="more" data-act="all">See All</button></div>
@@ -592,6 +601,7 @@ ROOT.collection = () => ({
     $$('[data-year-owned]', p.el).forEach(b => b.onclick = () => push(ownedPage(+b.dataset.yearOwned)));
   }
 });
+let OVIEW = 'grid';
 function ownedPage(yearF) {
   let mode = 'recent';
   const ownIds = () => Object.keys(S.owned).filter(id => BYID[id] && (!yearF || BYID[id].year === yearF));
@@ -600,21 +610,23 @@ function ownedPage(yearF) {
     render: () => {
       const ids = ownIds();
       const cs = ids.map(id => BYID[id]);
-      const seg = `<div class="seg" id="oseg">${['Recent', 'Line', 'A–Z'].map((n, k) => `<button class="${['recent', 'line', 'az'][k] === mode ? 'on' : ''}" data-m="${['recent', 'line', 'az'][k]}">${n}</button>`).join('')}<span class="thumbk"></span></div>`;
+      const seg = `<div class="seg" id="oseg">${['Recent', 'Line', 'A–Z'].map((n, k) => `<button class="${['recent', 'line', 'az'][k] === mode ? 'on' : ''}" data-m="${['recent', 'line', 'az'][k]}">${n}</button>`).join('')}<span class="thumbk"></span></div>
+        <div class="vtabs">${['grid', 'list'].map(v => `<button class="chip${OVIEW === v ? ' on' : ''}" data-ov="${v}">${v === 'grid' ? 'Photos' : 'List'}</button>`).join('')}</div>`;
       let body = '';
       if (mode === 'line') {
         body = LINES.map(L => { const g = cs.filter(c => c.line === L.id).sort((a, b) => b.year - a.year || a.name.localeCompare(b.name)); return g.length ? `<div class="ghead">${esc(L.id)} · ${g.length}</div><div class="group">${g.slice(0, 80).map(c => carRow(c)).join('')}</div>` : ''; }).join('');
       } else {
         cs.sort(mode === 'az' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => S.owned[b.id].t - S.owned[a.id].t);
-        body = `<div class="ghead">${cs.length} cars</div><div class="group" id="olist"></div>`;
+        body = `<div class="ghead">${cs.length} cars</div><div class="${OVIEW === 'grid' ? 'pgrid' : 'group'}" id="olist"></div>`;
       }
       return seg + body;
     },
     after: p => {
       const seg = $('#oseg', p.el); placeThumb(seg);
       $$('button', seg).forEach(b => b.onclick = () => { mode = b.dataset.m; p.refresh(); });
+      $$('[data-ov]', p.el).forEach(b => b.onclick = () => { OVIEW = b.dataset.ov; p.refresh(); });
       const ol = $('#olist', p.el);
-      if (ol) { const cs = ownIds().map(id => BYID[id]); cs.sort(mode === 'az' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => S.owned[b.id].t - S.owned[a.id].t); lazyList(ol, cs, p.sc); }
+      if (ol) { const cs = ownIds().map(id => BYID[id]); cs.sort(mode === 'az' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => S.owned[b.id].t - S.owned[a.id].t); lazyList(ol, cs, p.sc, OVIEW === 'grid' ? { grid: true } : {}); }
     }
   };
 }
@@ -625,7 +637,7 @@ function placeThumb(seg) {
 }
 function lazyList(container, cars, sc, opts = {}) {
   let n = 0; const step = 40;
-  const more = () => { container.insertAdjacentHTML('beforeend', cars.slice(n, n + step).map(c => carRow(c, opts)).join('')); n += step; if (n >= cars.length) io.disconnect(); else { io.disconnect(); io.observe(container.lastElementChild); } };
+  const more = () => { container.insertAdjacentHTML('beforeend', cars.slice(n, n + step).map(c => opts.grid ? pcard(c) : carRow(c, opts)).join('')); n += step; if (n >= cars.length) io.disconnect(); else { io.disconnect(); io.observe(container.lastElementChild); } };
   const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(); }, { root: sc, rootMargin: '600px' });
   more();
 }
