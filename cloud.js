@@ -43,7 +43,12 @@ let lastJSON = '', wT = null;
 C.saveCol = (S) => {
   if (!C.user || !C.member) return;
   const body = { name: C.member.name, owned: {}, want: S.want, custom: S.custom, pics: {}, n: 0 };
-  for (const [id, o] of Object.entries(S.owned)) { body.owned[id] = [o.q, o.cond === 'loose' ? 1 : 0, o.t, o.tr ? 1 : 0]; body.n += o.q; }
+  body.x = {}; body.wantx = S.wantx || {};
+  for (const [id, o] of Object.entries(S.owned)) {
+    body.owned[id] = [o.q, o.cond === 'loose' ? 1 : 0, o.t, o.tr ? 1 : 0]; body.n += o.q;
+    const x = {}; for (const k of ['paid', 'worth', 'where', 'bought', 'bin', 'note']) if (o[k] != null && o[k] !== '') x[k] = o[k];
+    if (Object.keys(x).length) body.x[id] = x;
+  }
   for (const id of Object.keys(S.pics)) if (S.pics[id]) body.pics[id] = 1;
   const j = JSON.stringify(body); if (j === lastJSON) return;
   clearTimeout(wT); C.state = 'saving'; C.emit('sync');
@@ -56,8 +61,9 @@ C.saveCol = (S) => {
 };
 C.fromDoc = d => {
   const owned = {};
-  for (const [id, a] of Object.entries((d && d.owned) || {})) owned[id] = { q: a[0] || 1, cond: a[1] ? 'loose' : 'carded', t: a[2] || Date.now(), ...(a[3] ? { tr: 1 } : {}) };
-  return { owned, want: (d && d.want) || {}, custom: (d && d.custom) || {}, pics: (d && d.pics) || {} };
+  const xs = (d && d.x) || {};
+  for (const [id, a] of Object.entries((d && d.owned) || {})) owned[id] = { q: a[0] || 1, cond: a[1] ? 'loose' : 'carded', t: a[2] || Date.now(), ...(a[3] ? { tr: 1 } : {}), ...(xs[id] || {}) };
+  return { owned, want: (d && d.want) || {}, custom: (d && d.custom) || {}, pics: (d && d.pics) || {}, wantx: (d && d.wantx) || {} };
 };
 C.putPic = async (carId, dataUrl) => { await setDoc(doc(db, 'pics', C.user.uid + '_' + carId), { uid: C.user.uid, car: carId, d: dataUrl, t: Date.now() }); C.pics[C.user.uid + '_' + carId] = dataUrl; };
 C.delPic = async carId => { delete C.pics[C.user.uid + '_' + carId]; try { await deleteDoc(doc(db, 'pics', C.user.uid + '_' + carId)); } catch (e) {} };

@@ -854,3 +854,13 @@ body { background: #030304; }
 .cloudcard { position: relative; overflow: hidden; }
 .cloudcard::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.12) 50%, transparent 65%); background-size: 250% 100%; animation: sheen 5s ease-in-out 2s infinite; pointer-events: none; }
 .gtile .gen.g2 .gl { display: none; }
+
+/* collector essentials */
+.rv.faint { color: var(--label3); }
+.inl { width: 110px; text-align: right; background: transparent; border: 0; color: var(--label); font: inherit; outline: none; }
+.bars .row { min-height: 52px; }
+.bar2 { height: 5px; border-radius: 3px; background: var(--fill2); margin-top: 6px; overflow: hidden; }
+.bar2 i { display: block; height: 100%; border-radius: 3px; background: var(--hot); }
+.stats b.up { color: var(--green); }
+.stats b.down { color: #FF6B5E; }
+.segmini button.on { background: rgba(255,255,255,.16); }

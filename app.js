@@ -149,9 +149,9 @@ new MutationObserver(() => $$('img[data-ph]:not([data-w])').forEach(i => { i.dat
 /* ---------- state: your collection lives in your account (db), cached on this device ---------- */
 const KEY4 = 'hb4-state';
 let USERS = [];
-function blank() { return { v: 4, owned: {}, want: {}, pics: {}, custom: {} }; }
+function blank() { return { v: 4, owned: {}, want: {}, pics: {}, custom: {}, wantx: {} }; }
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY4)); if (s && s.v === 4) { s.pics = s.pics || {}; s.custom = s.custom || {}; return s; } } catch (e) {}
+  try { const s = JSON.parse(localStorage.getItem(KEY4)); if (s && s.v === 4) { s.pics = s.pics || {}; s.custom = s.custom || {}; s.wantx = s.wantx || {}; return s; } } catch (e) {}
   return blank();
 }
 // what was last written to the account, per car id, so save() only sends real changes
@@ -590,6 +590,7 @@ ROOT.collection = () => ({
         <div><div class="big"><span class="bignum">${total.toLocaleString()}</span><small>cars</small></div><div class="muted" style="font-size:15px;margin-top:6px">${castings} castings · ${new Set(ownedIds.map(id => BYID[id].line)).size} lines</div></div>
         <div class="stats"><div><b>${done}</b>Sets done</div><div><b>${Object.keys(S.want).length}</b>Hunting</div><div><b>${dupes}</b>Spares</div></div>
       </div>
+      <div class="actions" style="grid-template-columns:1fr 1fr;padding-top:12px"><button class="btn gray" id="stats">Stats and Value</button><button class="btn gray" id="bins">Storage</button></div>
       <div class="sec"><h2>Recently Added</h2><button class="more" data-act="all">See All</button></div>
       <div class="rail">${recent.map(c => pcard(c)).join('')}</div>
       <div class="sec"><h2>Lines</h2></div>
@@ -608,6 +609,8 @@ ROOT.collection = () => ({
     $$('[data-own]', p.el).forEach(b => b.onclick = () => openCustom());
     $$('[data-acct]', p.el).forEach(b => b.onclick = openAccount);
     const all = $('[data-act="all"]', p.el); if (all) all.onclick = () => push(ownedPage());
+    const st = $('#stats', p.el); if (st) st.onclick = () => push(statsPage());
+    const bn = $('#bins', p.el); if (bn) bn.onclick = () => push(binsPage());
     $$('[data-year-owned]', p.el).forEach(b => b.onclick = () => push(ownedPage(+b.dataset.yearOwned)));
   }
 });
@@ -789,24 +792,32 @@ function carPage(c) {
 }
 function ownBox(c) {
   const o = own(c);
-  if (!o) return `<div class="actions"><button class="btn primary" id="addc">${I.plus.replace('viewBox', 'width="18" height="18" viewBox')}Add to Collection</button><button class="btn sq ${wanted(c) ? 'on' : 'gray'}" id="wantc" aria-label="Hunt list">${wanted(c) ? I.heartf : I.heart}</button></div>`;
+  if (!o) { const wx = S.wantx[c.id] || {}; return `<div class="actions"><button class="btn primary" id="addc">${I.plus.replace('viewBox', 'width="18" height="18" viewBox')}Add to Collection</button><button class="btn sq ${wanted(c) ? 'on' : 'gray'}" id="wantc" aria-label="Hunt list">${wanted(c) ? I.heartf : I.heart}</button></div>
+    ${wanted(c) ? `<div class="ghead">On your hunt list</div><div class="group"><div class="row"><div class="rt"><b>Priority</b></div><div class="segmini">${[[1, 'Must'], [2, 'Want'], [3, 'Maybe']].map(([k, n]) => `<button class="${(wx.pr || 2) === k ? 'on' : ''}" data-pr="${k}">${n}</button>`).join('')}</div></div><label class="row"><div class="rt"><b>Max I’ll pay</b></div><input class="inl" id="maxp" inputmode="decimal" placeholder="$" value="${wx.max != null ? esc(wx.max) : ''}"></label></div>` : ''}`; }
   return `<div class="ghead">In your collection</div><div class="group fadein">
     <div class="row"><div class="rt"><b>Quantity</b></div><span class="rv tnum" style="margin-right:8px">${o.q}</span><div class="stepper"><button id="qm" aria-label="One less">${I.minus}</button><i></i><button id="qp" aria-label="One more">${I.plus}</button></div></div>
     <div class="row"><div class="rt"><b>Condition</b></div><div class="segmini">${['carded', 'loose'].map(k => `<button class="${o.cond === k ? 'on' : ''}" data-cond="${k}">${k === 'carded' ? 'Carded' : 'Loose'}</button>`).join('')}</div></div>
     ${WEB ? `<div class="row"><div class="rt"><b>Up for Trade</b><small>Friends see it in your trade list</small></div><button class="switch${o.tr ? ' on' : ''}" id="trsw" aria-label="Up for trade"><i></i></button></div>` : ''}
     <div class="row"><div class="rt"><b>Added</b></div><span class="rv">${new Date(o.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span></div>
+  </div>
+  <div class="ghead">Purchase and storage</div><div class="group">
+    ${[['Paid', o.paid != null ? money(o.paid) : ''], ['Worth', o.worth != null ? money(o.worth) : ''], ['Bought at', o.where], ['Date bought', o.bought ? fmtDate(o.bought) : ''], ['Stored in', o.bin], ['Notes', o.note]].map(([k, v]) => `<div class="row"><div class="rt"><b>${k}</b></div><span class="rv${v ? '' : ' faint'}">${v ? esc(v) : 'Add'}</span></div>`).join('')}
+    <button class="row" id="editx"><div class="rt"><b style="color:var(--accent)">Edit Purchase and Storage</b></div>${I.chev}</button>
   </div>`;
 }
 function bindOwn(p, c) {
   const box = $('#ownbox', p.el);
   const redraw = () => { box.innerHTML = ownBox(c); bindOwn(p, c); };
   const add = $('#addc', box); if (add) add.onclick = () => { toggleOwn(c.id); redraw(); };
+  $$('[data-pr]', box).forEach(b => b.onclick = () => { S.wantx[c.id] = { ...(S.wantx[c.id] || {}), pr: +b.dataset.pr }; save(); redraw(); });
+  const mp = $('#maxp', box); if (mp) mp.onchange = () => { const v = parseMoney(mp.value); S.wantx[c.id] = { ...(S.wantx[c.id] || {}) }; if (v == null) delete S.wantx[c.id].max; else S.wantx[c.id].max = v; save(); };
   const w = $('#wantc', box); if (w) w.onclick = () => { toggleWant(c.id); redraw(); $('#wantbtn', p.el).innerHTML = wanted(c) ? I.heartf : I.heart; };
   const wb = $('#wantbtn', p.el); if (wb) wb.onclick = () => { toggleWant(c.id); wb.innerHTML = wanted(c) ? I.heartf : I.heart; redraw(); };
   const qm = $('#qm', box), qp = $('#qp', box);
   if (qp) qp.onclick = () => { S.owned[c.id].q++; save(); redraw(); };
   if (qm) qm.onclick = () => { if (S.owned[c.id].q > 1) S.owned[c.id].q--; else { delete S.owned[c.id]; hud('Removed from Collection'); } save(); redraw(); };
   $$('[data-cond]', box).forEach(b => b.onclick = () => { S.owned[c.id].cond = b.dataset.cond; save(); redraw(); });
+  const ex = $('#editx', box); if (ex) ex.onclick = () => openOwnDetails(c, redraw);
   const tr = $('#trsw', box); if (tr) tr.onclick = () => { if (S.owned[c.id].tr) delete S.owned[c.id].tr; else S.owned[c.id].tr = 1; save(); redraw(); hud(S.owned[c.id].tr ? 'Up for trade' : 'Not for trade'); };
 }
 
@@ -906,9 +917,10 @@ ROOT.hunt = () => {
       const seg = `<div class="seg" id="hseg"><button class="${mode === 'list' ? 'on' : ''}" data-m="list">Hunt List</button><button class="${mode === 'sets' ? 'on' : ''}" data-m="sets">Finish Sets</button><button class="${mode === 'chase' ? 'on' : ''}" data-m="chase">Chase</button><span class="thumbk"></span></div>`;
       let body = '';
       if (mode === 'list') {
-        const ws = Object.keys(S.want).filter(id => BYID[id]).map(id => BYID[id]).sort((a, b) => S.want[b.id] - S.want[a.id]);
+        const pr = id => (S.wantx[id] && S.wantx[id].pr) || 2;
+        const ws = Object.keys(S.want).filter(id => BYID[id]).map(id => BYID[id]).sort((a, b) => pr(a.id) - pr(b.id) || S.want[b.id] - S.want[a.id]);
         body = `<div class="group" style="margin-top:14px"><button class="row" data-tab="checklist"><div class="rt"><b style="font-weight:600">Missing from your checklists</b><small>Any line, any year, plus a store list</small></div>${I.chev}</button></div>` +
-          (ws.length ? `<div class="ghead">Hunt list · ${ws.length}</div><div class="group">${ws.map(c => carRow(c)).join('')}</div>`
+          (ws.length ? [1, 2, 3].map(k => { const g = ws.filter(c => pr(c.id) === k); return g.length ? `<div class="ghead">${['', 'Must have', 'Want', 'Maybe'][k]} · ${g.length}</div><div class="group">${g.map(c => carRow(c, { sub: [sub(c), S.wantx[c.id] && S.wantx[c.id].max != null ? 'max ' + money(S.wantx[c.id].max) : ''].filter(Boolean).join(' · ') })).join('')}</div>` : ''; }).join('')
           : `<div class="empty" style="padding-top:40px">${I.heart.replace('viewBox', 'style="width:54px;height:54px" viewBox')}<b>Nothing else on your list</b>Tap the heart on any car to hunt for it.</div>`);
       } else if (mode === 'sets') {
         const close = SERIES.map(s => ({ s, h: s.cars.filter(own).length })).filter(x => x.s.cars.length > 1 && x.h && x.h < x.s.cars.length && x.h / x.s.cars.length >= .5).sort((a, b) => (a.s.cars.length - a.h) - (b.s.cars.length - b.h) || b.s.year - a.s.year).slice(0, 12);
@@ -960,6 +972,7 @@ function openMe() {
     <div class="group">
       <button class="row" id="bk"><div class="rt"><b style="color:var(--accent)">Save Backup File</b><small>Everything: ${n} cars, quantities, hunt list, cars you added</small></div></button>
       <button class="row" id="csv"><div class="rt"><b style="color:var(--accent)">Export Spreadsheet (CSV)</b><small>Opens in Excel or Google Sheets</small></div></button>
+      <label class="row" style="cursor:pointer"><div class="rt"><b style="color:var(--accent)">Import Spreadsheet (CSV)</b><small>From Excel, Google Sheets or another app</small></div><input type="file" id="csvin" accept=".csv,text/csv,text/plain" style="display:none"></label>
       <label class="row" style="cursor:pointer"><div class="rt"><b style="color:var(--accent)">Restore From Backup</b><small>Adds a backup file's cars to this collection</small></div><input type="file" id="restore" accept=".json,application/json" style="display:none"></label>
     </div>
     <div class="ghead">Danger zone</div>
@@ -980,25 +993,27 @@ function openMe() {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); hud('Saved ' + filename);
   };
   const stamp = new Date().toISOString().slice(0, 10);
-  $('#bk', sh).onclick = () => dl(`haulbook-backup-${stamp}.json`, JSON.stringify({ app: 'HaulBook', v: 4, saved: new Date().toISOString(), owned: S.owned, want: S.want, custom: S.custom, pics: S.pics, cars: Object.keys({ ...S.owned, ...S.want }).filter(id => BYID[id]).map(id => ({ id, toy: BYID[id].toy, name: BYID[id].name, year: BYID[id].year })) }, null, 1), 'application/json');
+  $('#bk', sh).onclick = () => dl(`haulbook-backup-${stamp}.json`, JSON.stringify({ app: 'HaulBook', v: 4, saved: new Date().toISOString(), owned: S.owned, want: S.want, wantx: S.wantx, custom: S.custom, pics: S.pics, cars: Object.keys({ ...S.owned, ...S.want }).filter(id => BYID[id]).map(id => ({ id, toy: BYID[id].toy, name: BYID[id].name, year: BYID[id].year })) }, null, 1), 'application/json');
   $('#csv', sh).onclick = () => {
-    const head = 'toy,name,line,series,number,year,collector_no,color,qty,condition,added\n';
-    const body = Object.keys(S.owned).filter(id => BYID[id]).map(id => { const c = BYID[id], o = S.owned[id]; return [c.toy, c.name, c.line, c.series, c.sn, c.year, c.col, c.color, o.q, o.cond, new Date(o.t).toISOString().slice(0, 10)].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','); }).join('\n');
+    const head = 'toy,name,line,series,number,year,collector_no,color,qty,condition,added,paid,worth,bought_at,date_bought,storage,notes\n';
+    const body = Object.keys(S.owned).filter(id => BYID[id]).map(id => { const c = BYID[id], o = S.owned[id]; return [c.toy, c.name, c.line, c.series, c.sn, c.year, c.col, c.color, o.q, o.cond, new Date(o.t).toISOString().slice(0, 10), o.paid ?? '', o.worth ?? '', o.where || '', o.bought || '', o.bin || '', o.note || ''].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','); }).join('\n');
     dl(`haulbook-collection-${stamp}.csv`, head + body, 'text/csv');
   };
   $('#restore', sh).onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try {
       const j = JSON.parse(await f.text()); let k = 0;
-      for (const [id, o] of Object.entries(j.owned || {})) if (BYID[id] && o && typeof o === 'object') { S.owned[id] = { q: Math.max(1, +o.q || 1), cond: o.cond === 'loose' ? 'loose' : 'carded', t: +o.t || Date.now(), ...(o.tr ? { tr: 1 } : {}) }; k++; }
+      for (const [id, o] of Object.entries(j.owned || {})) if (BYID[id] && o && typeof o === 'object') { S.owned[id] = { q: Math.max(1, +o.q || 1), cond: o.cond === 'loose' ? 'loose' : 'carded', t: +o.t || Date.now(), ...(o.tr ? { tr: 1 } : {}), ...cleanX(o) }; k++; }
       for (const [id, u] of Object.entries(j.custom || {})) if (/^my-[a-z0-9]+$/.test(id) && u && typeof u.name === 'string') S.custom[id] = cleanCustom(u);
       for (const [id, v] of Object.entries(j.pics || {})) if (typeof v === 'string') S.pics[id] = v;
       rebuildCatalog();
       for (const [id, o] of Object.entries(j.owned || {})) if (BYID[id] && !S.owned[id] && o && typeof o === 'object') { S.owned[id] = { q: Math.max(1, +o.q || 1), cond: o.cond === 'loose' ? 'loose' : 'carded', t: +o.t || Date.now() }; k++; }
       for (const [id, t] of Object.entries(j.want || {})) if (BYID[id] && !S.owned[id]) S.want[id] = +t || Date.now();
+      for (const [id, w] of Object.entries(j.wantx || {})) if (S.want[id] && w && typeof w === 'object') S.wantx[id] = { ...(w.pr ? { pr: Math.min(3, Math.max(1, +w.pr)) } : {}), ...(parseMoney(w.max) != null ? { max: parseMoney(w.max) } : {}) };
       save(); refreshAll(); closeSheet(); hud(`Restored ${k} cars`);
     } catch (err) { hud('That file isn’t a HaulBook backup', 'acc'); }
   };
+  $('#csvin', sh).onchange = async e => { const f = e.target.files[0]; if (!f) return; closeSheet(); setTimeout(async () => openImport(await f.text()), 380); };
   const a2 = $('#acct2', sh); if (a2) a2.onclick = () => { closeSheet(); setTimeout(openAccount, 380); };
   const so = $('#signout', sh); if (so) so.onclick = async () => { await HBC.signOut(); closeSheet(); refreshAll(); hud('Signed out'); };
   const i2 = $('#inst2', sh); if (i2) i2.onclick = () => { closeSheet(); setTimeout(openInstall, 380); };
@@ -1273,7 +1288,7 @@ function onCloud(what) {
     // first sign-in on this phone: combine what's here with what's in the cloud
     const r = C.fromDoc(what.first);
     for (const [id, o] of Object.entries(r.owned)) { const m = S.owned[id]; S.owned[id] = m ? { ...o, q: Math.max(o.q, m.q), t: Math.min(o.t, m.t) } : o; }
-    Object.assign(S.want, r.want); Object.assign(S.custom, r.custom);
+    Object.assign(S.want, r.want); Object.assign(S.custom, r.custom); S.wantx = { ...(r.wantx || {}), ...S.wantx };
     for (const id of Object.keys(r.pics)) if (!S.pics[id] || S.pics[id] === 'c') S.pics[id] = 'c';
     for (const id of Object.keys(S.want)) if (S.owned[id]) delete S.want[id];
     rebuildCatalog();
@@ -1285,7 +1300,7 @@ function onCloud(what) {
     // a change made on another phone of yours comes in here
     const mine = C.user && C.cols[C.user.uid];
     if (mine && mine.t && C.lastT && mine.t > C.lastT && mine.dev !== DEV) {
-      const r = C.fromDoc(mine); S.owned = r.owned; S.want = r.want; S.custom = r.custom;
+      const r = C.fromDoc(mine); S.owned = r.owned; S.want = r.want; S.custom = r.custom; S.wantx = r.wantx || {};
       S.pics = Object.fromEntries(Object.keys(r.pics).map(id => [id, 'c']));
       try { localStorage.setItem(KEY4, JSON.stringify(S)); } catch (e) {}
       rebuildCatalog();
@@ -1462,5 +1477,149 @@ function tradesPage() {
       $$('[data-dec]', p.el).forEach(b => b.onclick = async () => { try { await HBC.answer(b.dataset.dec, 'declined'); hud('Declined'); } catch (e) { hud('Try again', 'acc'); } });
       $$('[data-can]', p.el).forEach(b => b.onclick = async () => { try { await HBC.cancel(b.dataset.can); hud('Offer cancelled'); } catch (e) { hud('Try again', 'acc'); } });
     }
+  };
+}
+
+/* ---------- collector essentials: purchase info, storage, stats, CSV import ---------- */
+const money = v => '$' + (+v).toLocaleString(undefined, { minimumFractionDigits: +v % 1 ? 2 : 0, maximumFractionDigits: 2 });
+function parseMoney(v) { const n = parseFloat(String(v ?? '').replace(/[^0-9.]/g, '')); return isFinite(n) && n >= 0 && n < 1e7 ? Math.round(n * 100) / 100 : null; }
+function fmtDate(d) { const t = new Date(d + 'T12:00:00'); return isNaN(t) ? d : t.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); }
+function cleanX(o) {
+  const x = {}, t = (v, n) => String(v ?? '').trim().slice(0, n);
+  const p = parseMoney(o.paid), w = parseMoney(o.worth);
+  if (o.paid !== '' && p != null) x.paid = p; if (o.worth !== '' && w != null) x.worth = w;
+  if (t(o.where, 60)) x.where = t(o.where, 60); if (/^\d{4}-\d{2}-\d{2}$/.test(o.bought || '')) x.bought = o.bought;
+  if (t(o.bin, 40)) x.bin = t(o.bin, 40); if (t(o.note, 300)) x.note = t(o.note, 300);
+  return x;
+}
+function openOwnDetails(c, done) {
+  const o = S.owned[c.id]; if (!o) return;
+  const bins = [...new Set(Object.values(S.owned).map(x => x.bin).filter(Boolean))].sort();
+  const places = [...new Set(Object.values(S.owned).map(x => x.where).filter(Boolean))].sort();
+  const sh = openSheet(c.title, `
+    <div class="form" style="padding:0 0 10px">
+      <div class="two"><label class="fld"><span>Paid</span><input id="xp" inputmode="decimal" placeholder="$1.25" value="${o.paid != null ? o.paid : ''}"></label>
+      <label class="fld"><span>Worth to you</span><input id="xw" inputmode="decimal" placeholder="$" value="${o.worth != null ? o.worth : ''}"></label></div>
+      <div class="two"><label class="fld"><span>Bought at</span><input id="xs" list="xsl" maxlength="60" placeholder="Walmart, show, eBay…" value="${esc(o.where || '')}"><datalist id="xsl">${places.map(v => `<option value="${esc(v)}">`).join('')}</datalist></label>
+      <label class="fld"><span>Date bought</span><input id="xd" type="date" value="${esc(o.bought || '')}"></label></div>
+      <label class="fld"><span>Stored in</span><input id="xb" list="xbl" maxlength="40" placeholder="Bin 3, Case A, shelf…" value="${esc(o.bin || '')}"><datalist id="xbl">${bins.map(v => `<option value="${esc(v)}">`).join('')}</datalist></label>
+      <label class="fld"><span>Notes</span><textarea id="xn" maxlength="300" placeholder="Soft corner, error wheels, gift from…">${esc(o.note || '')}</textarea></label>
+      ${o.q > 1 ? `<div class="foot" style="padding:0 4px">You have ${o.q} of these. Paid and Worth are per car.</div>` : ''}
+      <button class="btn primary" id="xsave" style="width:100%">Save</button>
+    </div>`);
+  $('#xsave', sh).onclick = () => {
+    const v = id => $('#' + id, sh).value;
+    const keep = { q: o.q, cond: o.cond, t: o.t, ...(o.tr ? { tr: 1 } : {}) };
+    S.owned[c.id] = { ...keep, ...cleanX({ paid: v('xp'), worth: v('xw'), where: v('xs'), bought: v('xd'), bin: v('xb'), note: v('xn') }) };
+    save(); closeSheet(); hud('Saved'); done && done();
+  };
+}
+function statsPage() {
+  return {
+    title: 'Stats', back: 'Collection',
+    render: () => {
+      const ids = Object.keys(S.owned).filter(id => BYID[id]), cs = ids.map(id => BYID[id]);
+      const q = id => S.owned[id].q;
+      const total = ids.reduce((a, id) => a + q(id), 0);
+      const spent = ids.reduce((a, id) => a + (S.owned[id].paid || 0) * q(id), 0);
+      const worth = ids.reduce((a, id) => a + (S.owned[id].worth != null ? S.owned[id].worth : S.owned[id].paid || 0) * q(id), 0);
+      const priced = ids.filter(id => S.owned[id].paid != null).length;
+      const valued = ids.filter(id => S.owned[id].worth != null).length;
+      const by = f => { const m = {}; ids.forEach(id => { const k = f(BYID[id], S.owned[id]); if (k != null) m[k] = (m[k] || 0) + q(id); }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+      const bars = (rows, max) => { const top = Math.max(1, ...rows.map(r => r[1])); return `<div class="group bars">${rows.slice(0, max).map(([k, n]) => `<div class="row"><div class="rt"><b>${esc(k)}</b><div class="bar2"><i style="width:${n / top * 100}%"></i></div></div><span class="rv tnum">${n.toLocaleString()}</span></div>`).join('')}</div>`; };
+      const th = cs.filter(c => c.flagList.includes('TH')).length, sth = cs.filter(c => c.flagList.includes('STH')).length;
+      const carded = ids.filter(id => S.owned[id].cond !== 'loose').reduce((a, id) => a + q(id), 0);
+      const castings = by(c => c.name).filter(r => r[1] > 1);
+      const where = by((c, o) => o.where || null);
+      const decade = by(c => Math.floor(c.year / 10) * 10 + 's');
+      decade.sort((a, b) => parseInt(b[0]) - parseInt(a[0]));
+      if (!total) return `<div class="empty"><b>No cars yet</b>Stats fill in as you add cars.</div>`;
+      return `<div class="summary fadein"><div><div class="big"><span class="bignum">${total.toLocaleString()}</span><small>cars</small></div><div class="muted" style="font-size:15px;margin-top:6px">${new Set(cs.map(c => c.base)).size} castings · ${new Set(cs.map(c => c.line)).size} lines</div></div>
+          <div class="stats"><div><b>${money(spent)}</b>Spent</div><div><b>${money(worth)}</b>Worth</div><div><b class="${worth - spent >= 0 ? 'up' : 'down'}">${worth - spent >= 0 ? '+' : '−'}${money(Math.abs(worth - spent))}</b>Gain</div></div></div>
+        <div class="foot" style="padding-top:10px">${priced} of ${ids.length} cars have a price, ${valued} have a value. Cars without a value count at what you paid. Add both on any car’s page.</div>
+        <div class="ghead">The good stuff</div>
+        <div class="group"><div class="row"><div class="rt"><b>Super Treasure Hunts</b></div><span class="rv tnum">${sth}</span></div><div class="row"><div class="rt"><b>Treasure Hunts</b></div><span class="rv tnum">${th}</span></div><div class="row"><div class="rt"><b>Carded / Loose</b></div><span class="rv tnum">${carded} / ${total - carded}</span></div><div class="row"><div class="rt"><b>Spares (for trade)</b></div><span class="rv tnum">${ids.reduce((a, id) => a + Math.max(0, q(id) - 1), 0)}</span></div><div class="row"><div class="rt"><b>Hunt list</b></div><span class="rv tnum">${Object.keys(S.want).length}</span></div></div>
+        <div class="ghead">By line</div>${bars(by(c => LINE[c.line].short), 10)}
+        <div class="ghead">By decade</div>${bars(decade, 8)}
+        ${castings.length ? `<div class="ghead">Most-owned castings</div>${bars(castings, 8)}` : ''}
+        ${where.length ? `<div class="ghead">Where you buy</div>${bars(where, 8)}` : ''}`;
+    }
+  };
+}
+function binsPage(bin) {
+  return {
+    title: bin || 'Storage', back: bin ? 'Storage' : 'Collection',
+    render: () => {
+      const ids = Object.keys(S.owned).filter(id => BYID[id]);
+      if (bin !== undefined) { const nb = ids.filter(id => (S.owned[id].bin || '') === bin).length; return `<div class="ghead">${nb} ${nb === 1 ? 'car' : 'cars'}</div><div class="pgrid" id="blist"></div>`; }
+      const m = {}; ids.forEach(id => { const k = S.owned[id].bin || ''; m[k] = (m[k] || 0) + S.owned[id].q; });
+      const rows = Object.entries(m).sort((a, b) => (a[0] === '') - (b[0] === '') || a[0].localeCompare(b[0], undefined, { numeric: true }));
+      return `<div class="foot" style="padding-top:8px">Set where a car lives on its page (Edit Purchase and Storage). Then find any car fast.</div>
+        <div class="group" style="margin-top:12px">${rows.map(([k, n]) => `<button class="row" data-bin="${esc(k)}"><div class="rt"><b style="font-weight:600">${k ? esc(k) : 'No spot set'}</b></div><span class="rv tnum">${n}</span>${I.chev}</button>`).join('')}</div>`;
+    },
+    after: p => {
+      $$('[data-bin]', p.el).forEach(b => b.onclick = () => push(binsPage(b.dataset.bin)));
+      const bl = $('#blist', p.el); if (bl) lazyList(bl, Object.keys(S.owned).filter(id => BYID[id] && (S.owned[id].bin || '') === bin).map(id => BYID[id]).sort((a, b) => a.name.localeCompare(b.name)), p.sc, { grid: true });
+    }
+  };
+}
+
+/* CSV import: match by toy #, else name + year (+ color) */
+function parseCSV(text) {
+  const rows = []; let row = [], f = '', q = false;
+  text = text.replace(/^﻿/, '');
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',' || ch === '\t' || ch === ';') { row.push(f); f = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(f); f = ''; if (row.some(x => x.trim())) rows.push(row); row = []; }
+    else f += ch;
+  }
+  row.push(f); if (row.some(x => x.trim())) rows.push(row);
+  return rows;
+}
+const COLS = { toy: /^(toy|toy ?#|toy ?no|toy ?number|sku|item ?#?|code|casting ?#)$/, name: /^(name|model|car|casting|title|description)$/, year: /^(year|yr|release ?year)$/, color: /^(color|colour|paint)$/, qty: /^(qty|quantity|count|#|owned|have)$/, cond: /^(condition|cond|carded|packaging|state)$/, paid: /^(paid|price|cost|purchase ?price)$/, worth: /^(worth|value|est\.? ?value|market)$/, where: /^(where|store|bought ?at|source|seller)$/, bought: /^(date|date ?bought|purchased|purchase ?date|bought)$/, bin: /^(storage|bin|location|box|case|shelf)$/, note: /^(notes?|comments?)$/, series: /^(series|set)$/ };
+function matchRow(r) {
+  if (r.toy) { const t = r.toy.toUpperCase().replace(/[^A-Z0-9]/g, ''); const hit = CARS.filter(c => c.toy === t); if (hit.length === 1) return hit[0]; if (hit.length) return hit.find(c => !r.year || c.year === +r.year) || hit[0]; }
+  if (!r.name) return null;
+  const n = r.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  let pool = CARS.filter(c => c.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === n && (!r.year || c.year === +r.year));
+  if (!pool.length) { const hits = search(r.name + (r.year ? ' ' + r.year : ''), 20); pool = ((hits && hits.cars) || []).filter(c => !r.year || c.year === +r.year); }
+  if (r.color && pool.length > 1) { const col = r.color.toLowerCase(); const byCol = pool.filter(c => (c.color || '').toLowerCase().includes(col)); if (byCol.length) pool = byCol; }
+  if (r.series && pool.length > 1) { const se = r.series.toLowerCase(); const bs = pool.filter(c => c.series.toLowerCase().includes(se)); if (bs.length) pool = bs; }
+  return pool[0] || null;
+}
+function openImport(text) {
+  const rows = parseCSV(text);
+  if (rows.length < 2) { hud('That file has no rows', 'acc'); return; }
+  const head = rows[0].map(h => h.trim().toLowerCase());
+  const idx = {}; for (const [k, re] of Object.entries(COLS)) { const i = head.findIndex(h => re.test(h)); if (i >= 0) idx[k] = i; }
+  if (idx.toy == null && idx.name == null) { hud('Need a “name” or “toy #” column', 'acc'); return; }
+  const items = rows.slice(1, 5001).map(cells => { const r = {}; for (const [k, i] of Object.entries(idx)) r[k] = (cells[i] || '').trim(); return r; }).filter(r => r.toy || r.name);
+  const res = items.map(r => ({ r, c: matchRow(r) }));
+  const ok = res.filter(x => x.c), miss = res.filter(x => !x.c);
+  const sh = openSheet('Import Spreadsheet', `
+    <div class="summary" style="margin:0 0 12px"><div><div class="big"><span class="bignum">${ok.length}</span><small>of ${res.length} matched</small></div><div class="muted" style="font-size:14px;margin-top:6px">Columns found: ${Object.keys(idx).join(', ')}</div></div></div>
+    ${ok.length ? `<div class="ghead" style="padding-left:16px">Will add</div><div class="group">${ok.slice(0, 8).map(({ r, c }) => `<div class="row"><div class="thumb" style="width:56px;height:42px;border-radius:8px;overflow:hidden;position:relative;flex:none">${art(c)}</div><div class="rt"><b>${esc(c.title)}</b><small>${esc(LINE[c.line].short)} · ${c.year}${r.qty && +r.qty > 1 ? ' · ×' + (+r.qty) : ''}</small></div></div>`).join('')}${ok.length > 8 ? `<div class="row"><div class="rt"><small>+ ${ok.length - 8} more</small></div></div>` : ''}</div>` : ''}
+    ${miss.length ? `<div class="ghead" style="padding-left:16px">No match · ${miss.length}</div><div class="group">${miss.slice(0, 6).map(({ r }) => `<div class="row"><div class="rt"><b>${esc(r.name || r.toy)}</b><small>${esc([r.year, r.color].filter(Boolean).join(' · '))}</small></div></div>`).join('')}${miss.length > 6 ? `<div class="row"><div class="rt"><small>+ ${miss.length - 6} more</small></div></div>` : ''}</div>
+      <label class="row chk" style="margin-top:10px"><input type="checkbox" id="impcustom" checked> <span>Add the ones with no match as your own cars</span></label>` : ''}
+    <button class="btn primary" id="impgo" style="width:100%;margin-top:14px">Import</button>
+    <div class="foot" style="padding:10px 4px 0">Cars you already have get their quantity raised, not doubled up. Prices, store, date, storage and notes come along if those columns exist.</div>`);
+  $('#impgo', sh).onclick = () => {
+    const custom = $('#impcustom', sh) && $('#impcustom', sh).checked;
+    let added = 0;
+    const put = (id, r) => {
+      const q = Math.max(1, parseInt(r.qty) || 1), cond = /loose|open|no/i.test(r.cond || '') ? 'loose' : 'carded';
+      const x = cleanX({ paid: r.paid, worth: r.worth, where: r.where, bought: /^\d{4}-\d{2}-\d{2}$/.test(r.bought || '') ? r.bought : (r.bought && !isNaN(new Date(r.bought)) ? new Date(r.bought).toISOString().slice(0, 10) : ''), bin: r.bin, note: r.note });
+      const o = S.owned[id];
+      S.owned[id] = o ? { ...o, q: Math.max(o.q, q), ...x } : { q, cond, t: Date.now(), ...x };
+      delete S.want[id]; added++;
+    };
+    ok.forEach(({ r, c }) => put(c.id, r));
+    const newIds = [];
+    if (custom) miss.forEach(({ r }) => { const id = 'my-' + Math.random().toString(36).slice(2, 10); S.custom[id] = cleanCustom({ name: r.name || r.toy, year: r.year, color: r.color, toy: r.toy, series: r.series, line: 'Other' }); newIds.push([id, r]); });
+    if (newIds.length) { rebuildCatalog(); newIds.forEach(([id, r]) => BYID[id] && put(id, r)); }
+    save(); rebuildCatalog(); refreshAll(); closeSheet(); hud(`Imported ${added} cars`); confetti();
   };
 }
