@@ -1,4 +1,4 @@
-const V = 'hb-1796866872';
+const V = 'hb-1796867165';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'cloud.js', 'cars.json', 'wiki.json', 'otd.json', 'photos.json', 'img/063.jpg', 'icon-192.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'hb-img').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -11,5 +11,5 @@ self.addEventListener('fetch', e => {
   }
   if (u.origin !== location.origin) return;
   // app files: network first so updates show up, cache when offline
-  e.respondWith(fetch(e.request).then(r => { if (r.ok) caches.open(V).then(c => c.put(e.request, r.clone())); return r; }).catch(() => caches.match(e.request, { ignoreSearch: true })));
+  e.respondWith(fetch(e.request.url, { cache: 'no-cache' }).then(r => { if (r.ok) caches.open(V).then(c => c.put(e.request, r.clone())); return r; }).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
